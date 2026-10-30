@@ -57,6 +57,10 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   const [accountTab, setAccountTab] = useState("Discover accounts");
   const [accountCategory, setAccountCategory] = useState("Cloud applications");
   const [accountNotice, setAccountNotice] = useState("");
+  const [accountError, setAccountError] = useState("");
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [manualCategory, setManualCategory] = useState("database");
+  const [manualPlatform, setManualPlatform] = useState("MySQL");
   const [accountFile, setAccountFile] = useState(null);
   const [directoryType, setDirectoryType] = useState("Active Directory");
   const accountCategories = {
@@ -65,6 +69,13 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
     Databases: ["PostgreSQL", "Microsoft SQL Server", "Oracle", "MySQL", "MongoDB"],
     "Network devices": ["Cisco IOS", "Cisco NX-OS", "Palo Alto Networks", "Fortinet", "Juniper JunOS"],
   };
+  const manualPlatformOptions = {
+    cloud_application: ["Microsoft Azure", "Amazon Web Services (AWS)", "Google Cloud Platform", "Microsoft 365", "Salesforce"],
+    server: ["Windows Server", "Linux", "macOS", "Workgroup"],
+    database: ["PostgreSQL", "Microsoft SQL Server", "Oracle", "MySQL", "MongoDB"],
+    network_device: ["Cisco IOS", "Cisco NX-OS", "Palo Alto Networks", "Fortinet", "Juniper JunOS"],
+  };
+  const supportsManualAccountSubmit = manualCategory === "database" && manualPlatform === "MySQL";
   const accountTabs = ["Discover accounts", "Add manually", "Import from files", "Import from directory"];
   const displayName = adminProfile?.displayName || adminProfile?.email || "Administrator";
   const isSuperAdmin = adminProfile?.role === "super_admin";
@@ -79,6 +90,37 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   };
   const updateAdminField = (field, value) => setAdminForm((current) => ({ ...current, [field]: value }));
   const updateOrganizationField = (field, value) => setAdminForm((current) => ({ ...current, organization: { ...current.organization, [field]: value } }));
+
+  async function addManualAccount(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setAccountBusy(true);
+    setAccountError("");
+    setAccountNotice("");
+    const values = new FormData(event.currentTarget);
+    const tags = String(values.get("tags") || "").split(",").map((tag) => tag.trim()).filter(Boolean);
+    try {
+      await adminAuthApi.addAccountCredentials(accessToken, {
+        title: values.get("title"),
+        category: values.get("category"),
+        platform: values.get("platform"),
+        host: values.get("host"),
+        port: values.get("port") || 3306,
+        username: values.get("username"),
+        password: values.get("password"),
+        database: values.get("database"),
+        environment: values.get("environment"),
+        tags,
+        notes: values.get("notes"),
+      });
+      form.reset();
+      setAccountNotice("MySQL account validated and added successfully.");
+    } catch (cause) {
+      setAccountError(cause.message || "Unable to add the account.");
+    } finally {
+      setAccountBusy(false);
+    }
+  }
 
   async function beginMfaReset(event) {
     event.preventDefault(); setMfaBusy(true); setMfaError(""); setMfaMessage("");
@@ -240,7 +282,23 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
                 <div><h2 className="text-sm font-semibold">Choose a platform type</h2><div className="mt-3 grid gap-2">{Object.keys(accountCategories).map((category) => <button key={category} onClick={() => setAccountCategory(category)} className={`rounded-lg border px-4 py-3 text-left text-sm ${accountCategory === category ? "border-emerald-500 bg-emerald-50 font-semibold text-emerald-900" : "border-slate-200 hover:border-slate-300"}`}>{category}<span className="mt-1 block text-xs font-normal text-slate-500">{accountCategories[category].length} connectors</span></button>)}</div></div>
                 <div className="rounded-xl border border-slate-200 p-5"><h2 className="font-semibold">{accountCategory}</h2><p className="mt-1 text-sm text-slate-500">Select a connector to discover accounts and endpoints.</p><div className="mt-4 grid gap-3 sm:grid-cols-2">{accountCategories[accountCategory].map((platform) => <button key={platform} onClick={() => setAccountNotice(`${platform} selected. Configure a connection to begin discovery.`)} className="flex min-h-16 items-center justify-between rounded-lg border border-slate-200 px-4 text-left text-sm font-medium hover:border-emerald-400 hover:bg-emerald-50">{platform}<ChevronRight size={17} className="text-slate-400"/></button>)}</div>{accountNotice && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{accountNotice}</p>}</div>
               </div>}
-              {accountTab === "Add manually" && <form onSubmit={(event) => { event.preventDefault(); setAccountNotice("Account details saved. Connect the PAM account service to finish onboarding."); }} className="mt-6 grid max-w-3xl gap-4 rounded-xl border border-slate-200 p-5 sm:grid-cols-2"><div className="sm:col-span-2"><h2 className="font-semibold">Add an account</h2><p className="mt-1 text-sm text-slate-500">Enter the endpoint and privileged identity details.</p></div><label className="text-sm font-medium">Account title<input required placeholder="Production database admin" className="auth-input mt-2"/></label><label className="text-sm font-medium">Platform type<select className="auth-input mt-2">{Object.keys(accountCategories).map((type) => <option key={type}>{type}</option>)}</select></label><label className="text-sm font-medium">Host or endpoint<input required placeholder="host.example.com or IP address" className="auth-input mt-2"/></label><label className="text-sm font-medium">Username<input required autoComplete="off" placeholder="privileged username" className="auth-input mt-2"/></label><label className="text-sm font-medium">Password<input type="password" autoComplete="new-password" placeholder="Account password" className="auth-input mt-2"/></label><label className="text-sm font-medium">Port<input type="number" min="1" max="65535" placeholder="22, 3389, 5432…" className="auth-input mt-2"/></label><label className="text-sm font-medium">Environment<select className="auth-input mt-2"><option>Production</option><option>Staging</option><option>Development</option></select></label><label className="text-sm font-medium">Tags<input placeholder="production, database (comma separated)" className="auth-input mt-2"/></label><label className="text-sm font-medium sm:col-span-2">Notes<textarea rows="4" placeholder="Add account details or handling instructions" className="mt-2 block w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-emerald-500 focus:bg-white"/></label><div className="sm:col-span-2"><button className="rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white">Add account</button></div></form>}
+              {accountTab === "Add manually" && <form onSubmit={addManualAccount} className="mt-6 grid max-w-3xl gap-4 rounded-xl border border-slate-200 p-5 sm:grid-cols-2">
+                <div className="sm:col-span-2"><h2 className="font-semibold">Add an account</h2><p className="mt-1 text-sm text-slate-500">Choose an account category and platform. Required connection fields update for your selection.</p></div>
+                <label className="text-sm font-medium">Account title<input name="title" required maxLength={180} placeholder="Production administrator" className="auth-input mt-2"/></label>
+                <label className="text-sm font-medium">Category<select name="category" value={manualCategory} onChange={(event) => { const nextCategory = event.target.value; setManualCategory(nextCategory); setManualPlatform(manualPlatformOptions[nextCategory][0]); setAccountError(""); setAccountNotice(""); }} className="auth-input mt-2"><option value="cloud_application">Cloud application</option><option value="server">Server</option><option value="database">Database</option><option value="network_device">Network device</option></select></label>
+                <label className="text-sm font-medium">Platform<select name="platform" value={manualPlatform} onChange={(event) => { setManualPlatform(event.target.value); setAccountError(""); setAccountNotice(""); }} className="auth-input mt-2">{manualPlatformOptions[manualCategory].map((platform) => <option key={platform} value={platform}>{platform}</option>)}</select></label>
+                <label className="text-sm font-medium">Host or endpoint<input name="host" required maxLength={253} placeholder={manualCategory === "cloud_application" ? "Tenant URL or endpoint" : "Hostname or IP address"} className="auth-input mt-2"/></label>
+                {manualCategory === "database" && <label className="text-sm font-medium">Database name<input name="database" maxLength={128} placeholder="Optional" className="auth-input mt-2"/></label>}
+                <label className="text-sm font-medium">Username<input name="username" required maxLength={254} autoComplete="off" placeholder={manualCategory === "cloud_application" ? "Service account or client ID" : "Privileged username"} className="auth-input mt-2"/></label>
+                <label className="text-sm font-medium">Password / secret<input name="password" required type="password" autoComplete="new-password" placeholder="Account password or secret" className="auth-input mt-2"/></label>
+                <label className="text-sm font-medium">Port<input name="port" type="number" min="1" max="65535" placeholder={manualCategory === "database" && manualPlatform === "MySQL" ? "3306" : "Optional"} className="auth-input mt-2"/></label>
+                <label className="text-sm font-medium">Environment<select name="environment" className="auth-input mt-2"><option>Production</option><option>Staging</option><option>Development</option></select></label>
+                <label className="text-sm font-medium sm:col-span-2">Tags<input name="tags" placeholder="production, critical (comma separated)" className="auth-input mt-2"/></label>
+                <label className="text-sm font-medium sm:col-span-2">Notes<textarea name="notes" rows="4" placeholder="Add account details or handling instructions" className="mt-2 block w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-emerald-500 focus:bg-white"/></label>
+                {!supportsManualAccountSubmit && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 sm:col-span-2">This platform can be selected and configured here. Credential validation and saving are currently available for MySQL only; its connector must be added for this platform.</p>}
+                <div className="sm:col-span-2"><button disabled={accountBusy || !supportsManualAccountSubmit} className="rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{accountBusy ? "Checking credentials…" : "Validate and add account"}</button></div>
+                {accountNotice && <p role="status" className="sm:col-span-2 text-sm text-emerald-700">{accountNotice}</p>}{accountError && <p role="alert" className="sm:col-span-2 text-sm text-rose-700">{accountError}</p>}
+              </form>}
               {accountTab === "Import from files" && <div className="mt-6 max-w-3xl rounded-xl border border-slate-200 p-5"><h2 className="font-semibold">Import accounts from a file</h2><p className="mt-1 text-sm text-slate-500">Upload a CSV or XLSX file with account names, platform, host and username.</p><label className="mt-5 flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 text-center hover:border-emerald-400"><span className="text-sm font-medium">{accountFile?.name || "Choose a file or drop it here"}</span><span className="mt-1 text-xs text-slate-500">CSV or XLSX · up to 10 MB</span><input type="file" accept=".csv,.xlsx,.xls" className="sr-only" onChange={(event) => { setAccountFile(event.target.files?.[0] || null); setAccountNotice(""); }}/></label><div className="mt-4 flex flex-wrap items-center gap-3"><button disabled={!accountFile} onClick={() => setAccountNotice(`${accountFile?.name} is ready to review. File import will be available when the PAM account service is connected.`)} className="rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Review import</button><span className="text-xs text-slate-500">Map columns and review rows before importing.</span></div>{accountNotice && <p role="status" className="mt-4 text-sm text-emerald-800">{accountNotice}</p>}</div>}
               {accountTab === "Import from directory" && <form onSubmit={(event) => { event.preventDefault(); setAccountNotice(`${directoryType} connection details saved. Validate and discover accounts when the directory connector is available.`); }} className="mt-6 max-w-3xl rounded-xl border border-slate-200 p-5"><h2 className="font-semibold">Connect a directory</h2><p className="mt-1 text-sm text-slate-500">Connect an identity directory to discover managed users, service accounts and endpoints.</p><div className="mt-5 grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">Directory type<select value={directoryType} onChange={(event) => setDirectoryType(event.target.value)} className="auth-input mt-2"><option>Active Directory</option><option>LDAP</option><option>Microsoft Entra ID</option></select></label><label className="text-sm font-medium">Directory name<input required placeholder="Corporate directory" className="auth-input mt-2"/></label><label className="text-sm font-medium sm:col-span-2">Server or tenant URL<input required placeholder="ldaps://directory.example.com or tenant ID" className="auth-input mt-2"/></label><label className="text-sm font-medium">Bind account / client ID<input required autoComplete="off" className="auth-input mt-2"/></label><label className="text-sm font-medium">Password / client secret<input required type="password" autoComplete="new-password" className="auth-input mt-2"/></label><label className="text-sm font-medium sm:col-span-2">Base DN or directory scope<input placeholder="DC=example,DC=com" className="auth-input mt-2"/></label></div><button className="mt-4 rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white">Save directory</button>{accountNotice && <p role="status" className="mt-4 text-sm text-emerald-800">{accountNotice}</p>}</form>}
             </> : activePage === "Security settings" ? <>

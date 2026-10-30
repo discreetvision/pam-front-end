@@ -23,8 +23,8 @@ export default function App() {
           setProfile(response.admin || response.data?.admin || null);
         }
       })
-      .catch(() => {
-        if (isMounted) {
+      .catch((error) => {
+        if (isMounted && error.status === 401) {
           clearStoredSession();
           setSession(null);
         }

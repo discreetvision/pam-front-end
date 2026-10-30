@@ -1,6 +1,7 @@
 ﻿const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 
 const ADMIN_AUTH_PATH = "/api/v1/admin/auth";
+const ADMIN_ACCOUNT_PATH = "/api/v1/admin/accounts";
 
 async function request(endpoint, { token, ...options } = {}) {
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -13,7 +14,11 @@ async function request(endpoint, { token, ...options } = {}) {
   });
   const type = response.headers.get("content-type") || "";
   const payload = type.includes("application/json") ? await response.json() : {};
-  if (!response.ok) throw new Error(payload.message || "Request failed. Please try again.");
+  if (!response.ok) {
+    const error = new Error(payload.message || "Request failed. Please try again.");
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
 
@@ -36,4 +41,5 @@ export const adminAuthApi = {
   createAdmin: (token, details) => post(`${ADMIN_AUTH_PATH}/admins`, details, token),
   getPlatformAudit: (token) => request(`${ADMIN_AUTH_PATH}/platform/audit`, { token }),
   getPlatformReport: (token) => request(`${ADMIN_AUTH_PATH}/platform/report`, { token }),
+  addAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials`, details, token),
 };
