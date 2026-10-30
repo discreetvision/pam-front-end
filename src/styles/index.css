@@ -1,0 +1,268 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+
+.auth-grid {
+  background-image: radial-gradient(ellipse at 18% 20%, rgba(18, 174, 145, .16), transparent 32%), radial-gradient(ellipse at 88% 82%, rgba(37, 99, 235, .18), transparent 35%);
+}
+
+.auth-input {
+  display: block;
+  width: 100%;
+  height: 46px;
+  border: 1px solid #dbe2e8;
+  border-radius: 10px;
+  background: #f8fafb;
+  padding: 0 13px;
+  color: #17303a;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.auth-input:focus {
+  border-color: #20b99a;
+  background: white;
+  box-shadow: 0 0 0 4px rgb(32 185 154 / 11%);
+}
+
+.auth-primary {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(100deg, #0a987e, #087f95);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgb(8 151 126 / 20%);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.auth-primary:hover:not(:disabled) { transform: translateY(-1px); }
+.auth-primary:disabled { cursor: wait; opacity: .65; }
+
+@layer base {
+  :root {
+    font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+    color: #182b3a;
+    background: #f5f2ec;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    background: #f5f2ec;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #0e9f89;
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    color: #0a201e;
+    background: #8aead4;
+  }
+}
+
+@layer components {
+  .chart-card {
+    background-image: linear-gradient(145deg, #fffefa, #f8f5ee);
+  }
+
+  @layer utilities {
+    .theme-shell:not([data-theme='dark']) {
+      background-color: #f5f2ec;
+      background-image:
+        radial-gradient(ellipse at 86% 0%, rgba(190, 157, 91, .13), transparent 30%),
+        radial-gradient(ellipse at 10% 42%, rgba(45, 117, 104, .08), transparent 36%),
+        linear-gradient(135deg, #f8f6f1 0%, #f2efe8 52%, #f5f3ee 100%);
+    }
+
+    .theme-shell:not([data-theme='dark']) header {
+      background-color: rgba(250, 248, 243, .94);
+      border-color: #e4ded2;
+    }
+
+    .theme-shell:not([data-theme='dark']) [class*='from-white'] {
+      --tw-gradient-from: #fffefa var(--tw-gradient-from-position);
+      --tw-gradient-to: rgb(255 254 250 / 0) var(--tw-gradient-to-position);
+    }
+
+    .theme-shell:not([data-theme='dark']) [class*='via-white'] {
+      --tw-gradient-via: #fbf9f4 var(--tw-gradient-via-position);
+    }
+
+    .theme-shell:not([data-theme='dark']) .chart-card {
+      background-image: linear-gradient(145deg, #fffefa, #f8f5ee);
+    }
+
+    [class~='text-[7px]'] {
+      font-size: 12px !important;
+      line-height: 1.45 !important;
+    }
+
+    [class~='text-[8px]'] {
+      font-size: 13px !important;
+      line-height: 1.5 !important;
+    }
+
+    [class~='text-[9px]'] {
+      font-size: 14px !important;
+      line-height: 1.5 !important;
+    }
+
+    [class~='text-[10px]'] {
+      font-size: 15px !important;
+      line-height: 1.5 !important;
+    }
+
+    [class~='text-[11px]'] {
+      font-size: 16px !important;
+      line-height: 1.5 !important;
+    }
+
+    [class~='text-[12px]'] {
+      font-size: 17px !important;
+      line-height: 1.5 !important;
+    }
+
+    [class~='text-[13px]'] {
+      font-size: 18px !important;
+      line-height: 1.5 !important;
+    }
+  }
+
+  .chart-center-hole {
+    fill: #fff;
+  }
+
+  .chart-center-label {
+    fill: #142f3a;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.04em;
+  }
+
+  .chart-center-caption {
+    fill: #85939f;
+    font-size: 6px;
+    font-weight: 700;
+    letter-spacing: .12em;
+  }
+
+  .chart-axis-label {
+    fill: #657583;
+    font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+    font-size: 8px;
+    font-weight: 600;
+  }
+
+  .chart-card path {
+    transition: filter 160ms ease, transform 160ms ease;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .chart-card path:hover {
+    filter: brightness(1.08);
+    transform: scale(1.025);
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.theme-shell[data-theme='dark'] header {
+  border-color: rgba(148, 163, 184, 0.12);
+  background: rgba(7, 22, 27, 0.94);
+}
+
+.theme-shell[data-theme='dark'] header input,
+.theme-shell[data-theme='dark'] header button {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.theme-shell[data-theme='dark'] main > :not(footer),
+.theme-shell[data-theme='dark'] footer {
+  --theme-border: rgba(148, 163, 184, 0.14);
+}
+
+.theme-shell[data-theme='dark'] .bg-white,
+.theme-shell[data-theme='dark'] [class*='bg-slate-50'] {
+  background-color: #0e242a;
+}
+
+.theme-shell[data-theme='dark'] .border-slate-200,
+.theme-shell[data-theme='dark'] .border-slate-200\/80,
+.theme-shell[data-theme='dark'] .border-slate-100 {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.theme-shell[data-theme='dark'] .text-slate-700,
+.theme-shell[data-theme='dark'] .text-slate-600,
+.theme-shell[data-theme='dark'] .text-slate-500 {
+  color: #aab8c0;
+}
+
+.theme-shell[data-theme='dark'] .text-slate-400 {
+  color: #71838b;
+}
+
+.theme-shell[data-theme='dark'] .chart-card {
+  background-image: linear-gradient(145deg, #10282f, #0d2229);
+}
+
+.theme-shell[data-theme='dark'] .chart-title,
+.theme-shell[data-theme='dark'] .chart-center-label {
+  color: #d7e5e8;
+  fill: #d7e5e8;
+}
+
+.theme-shell[data-theme='dark'] .chart-center-hole {
+  fill: #10282f;
+}
+
+.theme-shell[data-theme='dark'] .chart-axis-label,
+.theme-shell[data-theme='dark'] .chart-center-caption {
+  fill: #9aabb2;
+}
+
+.theme-shell[data-theme='dark'] .chart-card .border-slate-100,
+.theme-shell[data-theme='dark'] .chart-card .bg-slate-100 {
+  border-color: rgba(148, 163, 184, 0.14);
+  background-color: rgba(148, 163, 184, 0.14);
+}
+
+.theme-shell[data-theme='dark'] footer {
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.theme-shell:not([data-theme='dark']) main .bg-white {
+  background-color: #fffefa !important;
+}
+
+.theme-shell:not([data-theme='dark']) header {
+  background-color: rgba(250, 248, 243, 0.94) !important;
+}
