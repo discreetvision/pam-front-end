@@ -42,4 +42,5 @@ export const adminAuthApi = {
   getPlatformAudit: (token) => request(`${ADMIN_AUTH_PATH}/platform/audit`, { token }),
   getPlatformReport: (token) => request(`${ADMIN_AUTH_PATH}/platform/report`, { token }),
   addAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials`, details, token),
+  addMongoAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/mongodb`, details, token),
 };
