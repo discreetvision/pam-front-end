@@ -45,4 +45,6 @@ export const adminAuthApi = {
   addAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/mysql`, details, token),
   addMongoAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/mongodb`, details, token),
   addPostgresAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/postgres`, details, token),
+  addMssqlAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/mssql`, details, token),
+  addOracleAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/oracle`, details, token),
 };

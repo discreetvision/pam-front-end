@@ -75,7 +75,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
     database: ["PostgreSQL", "Microsoft SQL Server", "Oracle", "MySQL", "MongoDB"],
     network_device: ["Cisco IOS", "Cisco NX-OS", "Palo Alto Networks", "Fortinet", "Juniper JunOS"],
   };
-  const supportsManualAccountSubmit = manualCategory === "database" && ["MySQL", "MongoDB", "PostgreSQL"].includes(manualPlatform);
+  const supportsManualAccountSubmit = manualCategory === "database" && ["MySQL", "MongoDB", "PostgreSQL", "Microsoft SQL Server", "Oracle"].includes(manualPlatform);
   const accountTabs = ["Discover accounts", "Add manually", "Import from files", "Import from directory"];
   const displayName = adminProfile?.displayName || adminProfile?.email || "Administrator";
   const isSuperAdmin = adminProfile?.role === "super_admin";
@@ -103,9 +103,9 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
       const details = {
         title: values.get("title"),
         category: values.get("category"),
-        platform: values.get("platform"),
+        platform: manualPlatform === "Microsoft SQL Server" ? "mssql" : values.get("platform"),
         host: values.get("host"),
-        port: values.get("port") || (manualPlatform === "MongoDB" ? 27017 : manualPlatform === "PostgreSQL" ? 5432 : 3306),
+        port: values.get("port") || (manualPlatform === "MongoDB" ? 27017 : manualPlatform === "PostgreSQL" ? 5432 : manualPlatform === "Microsoft SQL Server" ? 1433 : manualPlatform === "Oracle" ? 1521 : 3306),
         username: values.get("username"),
         password: values.get("password"),
         database: values.get("database"),
@@ -118,6 +118,10 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
         await adminAuthApi.addMongoAccountCredentials(accessToken, details);
       } else if (manualPlatform === "PostgreSQL") {
         await adminAuthApi.addPostgresAccountCredentials(accessToken, details);
+      } else if (manualPlatform === "Microsoft SQL Server") {
+        await adminAuthApi.addMssqlAccountCredentials(accessToken, details);
+      } else if (manualPlatform === "Oracle") {
+        await adminAuthApi.addOracleAccountCredentials(accessToken, details);
       } else {
         await adminAuthApi.addAccountCredentials(accessToken, details);
       }
@@ -296,15 +300,15 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
                 <label className="text-sm font-medium">Category<select name="category" value={manualCategory} onChange={(event) => { const nextCategory = event.target.value; setManualCategory(nextCategory); setManualPlatform(manualPlatformOptions[nextCategory][0]); setAccountError(""); setAccountNotice(""); }} className="auth-input mt-2"><option value="cloud_application">Cloud application</option><option value="server">Server</option><option value="database">Database</option><option value="network_device">Network device</option></select></label>
                 <label className="text-sm font-medium">Platform<select name="platform" value={manualPlatform} onChange={(event) => { setManualPlatform(event.target.value); setAccountError(""); setAccountNotice(""); }} className="auth-input mt-2">{manualPlatformOptions[manualCategory].map((platform) => <option key={platform} value={platform}>{platform}</option>)}</select></label>
                 <label className="text-sm font-medium">Host or endpoint<input name="host" required maxLength={253} placeholder={manualCategory === "cloud_application" ? "Tenant URL or endpoint" : "Hostname or IP address"} className="auth-input mt-2"/></label>
-                {manualCategory === "database" && <label className="text-sm font-medium">{manualPlatform === "MongoDB" ? "Authentication database" : "Database name"}<input name="database" maxLength={128} placeholder={manualPlatform === "MongoDB" ? "admin" : "Optional"} className="auth-input mt-2"/></label>}
+                {manualCategory === "database" && <label className="text-sm font-medium">{manualPlatform === "MongoDB" ? "Authentication database" : manualPlatform === "Oracle" ? "Oracle service name" : "Database name"}<input name="database" required={manualPlatform === "Oracle"} maxLength={128} placeholder={manualPlatform === "MongoDB" ? "admin" : manualPlatform === "Oracle" ? "FREEPDB1" : "Optional"} className="auth-input mt-2"/></label>}
                 <label className="text-sm font-medium">Username<input name="username" required maxLength={254} autoComplete="off" placeholder={manualCategory === "cloud_application" ? "Service account or client ID" : "Privileged username"} className="auth-input mt-2"/></label>
                 <label className="text-sm font-medium">Password / secret<input name="password" required type="password" autoComplete="new-password" placeholder="Account password or secret" className="auth-input mt-2"/></label>
-                <label className="text-sm font-medium">Port<input name="port" type="number" min="1" max="65535" placeholder={manualCategory === "database" && manualPlatform === "MongoDB" ? "27017" : manualCategory === "database" && manualPlatform === "PostgreSQL" ? "5432" : manualCategory === "database" && manualPlatform === "MySQL" ? "3306" : "Optional"} className="auth-input mt-2"/></label>
+                <label className="text-sm font-medium">Port<input name="port" type="number" min="1" max="65535" placeholder={manualCategory === "database" && manualPlatform === "MongoDB" ? "27017" : manualCategory === "database" && manualPlatform === "PostgreSQL" ? "5432" : manualCategory === "database" && manualPlatform === "Microsoft SQL Server" ? "1433" : manualCategory === "database" && manualPlatform === "Oracle" ? "1521" : manualCategory === "database" && manualPlatform === "MySQL" ? "3306" : "Optional"} className="auth-input mt-2"/></label>
                 {manualCategory === "database" && manualPlatform === "MongoDB" && <label className="flex items-center gap-2 text-sm font-medium"><input name="useTls" type="checkbox" className="size-4 accent-emerald-700"/>Use TLS for this MongoDB connection</label>}
                 <label className="text-sm font-medium">Environment<select name="environment" className="auth-input mt-2"><option>Production</option><option>Staging</option><option>Development</option></select></label>
                 <label className="text-sm font-medium sm:col-span-2">Tags<input name="tags" placeholder="production, critical (comma separated)" className="auth-input mt-2"/></label>
                 <label className="text-sm font-medium sm:col-span-2">Notes<textarea name="notes" rows="4" placeholder="Add account details or handling instructions" className="mt-2 block w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-emerald-500 focus:bg-white"/></label>
-                {!supportsManualAccountSubmit && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 sm:col-span-2">This platform can be selected and configured here. Credential validation and saving are currently available for MySQL, MongoDB, and PostgreSQL.</p>}
+                {!supportsManualAccountSubmit && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 sm:col-span-2">This platform can be selected and configured here. Credential validation and saving are currently available for MySQL, MongoDB, PostgreSQL, Microsoft SQL Server, and Oracle.</p>}
                 <div className="sm:col-span-2"><button disabled={accountBusy || !supportsManualAccountSubmit} className="rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{accountBusy ? "Checking credentials…" : "Validate and add account"}</button></div>
                 {accountNotice && <p role="status" className="sm:col-span-2 text-sm text-emerald-700">{accountNotice}</p>}{accountError && <p role="alert" className="sm:col-span-2 text-sm text-rose-700">{accountError}</p>}
               </form>}
