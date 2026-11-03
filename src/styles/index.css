@@ -44,6 +44,79 @@
 .auth-primary:hover:not(:disabled) { transform: translateY(-1px); }
 .auth-primary:disabled { cursor: wait; opacity: .65; }
 
+/* Signed-in PAM console palette: navy navigation, cool slate surfaces, blue actions. */
+.pam-workspace {
+  background-color: #eef2f7;
+  background-image: radial-gradient(ellipse at 96% 0%, rgb(37 99 235 / 5%), transparent 32%);
+}
+
+.pam-workspace .pam-topbar {
+  background-color: #101b31;
+  border-color: #25334d;
+}
+
+.pam-workspace .pam-sidebar {
+  background: linear-gradient(180deg, #17233b 0%, #101b31 100%);
+  border-color: #25334d;
+}
+
+.pam-workspace .pam-content-panel {
+  border-color: #d9e1ec;
+  box-shadow: 0 12px 36px rgb(15 23 42 / 5%);
+}
+
+.pam-workspace .auth-input {
+  border-color: #cbd5e1;
+  border-radius: 8px;
+  background-color: #fff;
+}
+
+.pam-workspace .auth-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 4px rgb(59 130 246 / 13%);
+}
+
+.pam-workspace [class~="bg-[#173b37]"],
+.pam-workspace [class~="bg-emerald-600"] {
+  background-color: #2563eb !important;
+}
+
+.pam-workspace [class~="bg-emerald-50"] {
+  background-color: #eff6ff !important;
+}
+
+.pam-workspace [class~="text-emerald-700"],
+.pam-workspace [class~="text-emerald-800"],
+.pam-workspace [class~="text-emerald-900"] {
+  color: #1d4ed8 !important;
+}
+
+.pam-workspace [class~="border-emerald-200"],
+.pam-workspace [class~="border-emerald-500"],
+.pam-workspace [class~="border-emerald-600"] {
+  border-color: #93c5fd !important;
+}
+
+.pam-workspace [class~="hover:bg-emerald-50"]:hover {
+  background-color: #eff6ff !important;
+}
+
+.pam-workspace [class~="hover:border-emerald-400"]:hover {
+  border-color: #60a5fa !important;
+}
+
+.pam-workspace [class~="hover:text-emerald-800"]:hover {
+  color: #1d4ed8 !important;
+}
+
+.pam-workspace [class~="focus:border-emerald-500"]:focus {
+  border-color: #3b82f6 !important;
+}
+
+.pam-workspace [class~="accent-emerald-700"] {
+  accent-color: #2563eb !important;
+}
+
 @layer base {
   :root {
     font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
