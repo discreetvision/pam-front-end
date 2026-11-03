@@ -99,11 +99,18 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
     setAccountNotice("");
     const values = new FormData(event.currentTarget);
     const tags = String(values.get("tags") || "").split(",").map((tag) => tag.trim()).filter(Boolean);
+    const platformCodeMap = {
+      MySQL: "mysql",
+      MongoDB: "mongodb",
+      PostgreSQL: "postgresql",
+      "Microsoft SQL Server": "mssql",
+      Oracle: "oracle",
+    };
     try {
       const details = {
         title: values.get("title"),
         category: values.get("category"),
-        platform: manualPlatform === "Microsoft SQL Server" ? "mssql" : values.get("platform"),
+        platform: platformCodeMap[manualPlatform] || String(values.get("platform") || "").trim().toLowerCase(),
         host: values.get("host"),
         port: values.get("port") || (manualPlatform === "MongoDB" ? 27017 : manualPlatform === "PostgreSQL" ? 5432 : manualPlatform === "Microsoft SQL Server" ? 1433 : manualPlatform === "Oracle" ? 1521 : 3306),
         username: values.get("username"),
