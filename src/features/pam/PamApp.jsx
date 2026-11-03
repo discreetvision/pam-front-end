@@ -61,6 +61,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   const [accountBusy, setAccountBusy] = useState(false);
   const [manualCategory, setManualCategory] = useState("database");
   const [manualPlatform, setManualPlatform] = useState("MySQL");
+  const [showAccountPassword, setShowAccountPassword] = useState(false);
   const [accountFile, setAccountFile] = useState(null);
   const [directoryType, setDirectoryType] = useState("Active Directory");
   const accountCategories = {
@@ -116,6 +117,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
         username: values.get("username"),
         password: values.get("password"),
         database: values.get("database"),
+        serviceName: values.get("serviceName"),
         useTls: manualPlatform === "MongoDB" && values.get("useTls") === "on",
         environment: values.get("environment"),
         tags,
@@ -133,7 +135,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
         await adminAuthApi.addAccountCredentials(accessToken, details);
       }
       form.reset();
-      setAccountNotice(`${manualPlatform} account validated and added successfully.`);
+      setAccountNotice(`${manualPlatform} account ${manualPlatform === "Oracle" && !details.serviceName ? "added" : "validated and added"} successfully.`);
     } catch (cause) {
       setAccountError(cause.message || "Unable to add the account.");
     } finally {
@@ -307,9 +309,10 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
                 <label className="text-sm font-medium">Category<select name="category" value={manualCategory} onChange={(event) => { const nextCategory = event.target.value; setManualCategory(nextCategory); setManualPlatform(manualPlatformOptions[nextCategory][0]); setAccountError(""); setAccountNotice(""); }} className="auth-input mt-2"><option value="cloud_application">Cloud application</option><option value="server">Server</option><option value="database">Database</option><option value="network_device">Network device</option></select></label>
                 <label className="text-sm font-medium">Platform<select name="platform" value={manualPlatform} onChange={(event) => { setManualPlatform(event.target.value); setAccountError(""); setAccountNotice(""); }} className="auth-input mt-2">{manualPlatformOptions[manualCategory].map((platform) => <option key={platform} value={platform}>{platform}</option>)}</select></label>
                 <label className="text-sm font-medium">Host or endpoint<input name="host" required maxLength={253} placeholder={manualCategory === "cloud_application" ? "Tenant URL or endpoint" : "Hostname or IP address"} className="auth-input mt-2"/></label>
-                {manualCategory === "database" && <label className="text-sm font-medium">{manualPlatform === "MongoDB" ? "Authentication database" : manualPlatform === "Oracle" ? "Oracle service name" : "Database name"}<input name="database" required={manualPlatform === "Oracle"} maxLength={128} placeholder={manualPlatform === "MongoDB" ? "admin" : manualPlatform === "Oracle" ? "FREEPDB1" : "Optional"} className="auth-input mt-2"/></label>}
+                {manualCategory === "database" && manualPlatform === "Oracle" && <><label className="text-sm font-medium">Oracle service name (optional)<input name="serviceName" maxLength={128} placeholder="FREEPDB1" className="auth-input mt-2"/></label><label className="text-sm font-medium">Database name (optional)<input name="database" maxLength={128} placeholder="Database or PDB name" className="auth-input mt-2"/></label></>}
+                {manualCategory === "database" && manualPlatform !== "Oracle" && <label className="text-sm font-medium">{manualPlatform === "MongoDB" ? "Authentication database" : "Database name"}<input name="database" required={manualPlatform === "MongoDB"} maxLength={128} placeholder={manualPlatform === "MongoDB" ? "admin" : "Optional"} className="auth-input mt-2"/></label>}
                 <label className="text-sm font-medium">Username<input name="username" required maxLength={254} autoComplete="off" placeholder={manualCategory === "cloud_application" ? "Service account or client ID" : "Privileged username"} className="auth-input mt-2"/></label>
-                <label className="text-sm font-medium">Password / secret<input name="password" required type="password" autoComplete="new-password" placeholder="Account password or secret" className="auth-input mt-2"/></label>
+                <label className="text-sm font-medium">Password / secret<span className="mt-2 flex"><input name="password" required type={showAccountPassword ? "text" : "password"} autoComplete="new-password" placeholder="Account password or secret" className="auth-input rounded-r-none"/><button type="button" onClick={() => setShowAccountPassword((visible) => !visible)} aria-label={showAccountPassword ? "Hide password" : "Show password"} className="rounded-r-lg border border-l-0 border-slate-300 px-3 text-slate-600" title={showAccountPassword ? "Hide password" : "Show password"}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>{!showAccountPassword && <path d="m4 4 16 16"/>}</svg></button></span></label>
                 <label className="text-sm font-medium">Port<input name="port" type="number" min="1" max="65535" placeholder={manualCategory === "database" && manualPlatform === "MongoDB" ? "27017" : manualCategory === "database" && manualPlatform === "PostgreSQL" ? "5432" : manualCategory === "database" && manualPlatform === "Microsoft SQL Server" ? "1433" : manualCategory === "database" && manualPlatform === "Oracle" ? "1521" : manualCategory === "database" && manualPlatform === "MySQL" ? "3306" : "Optional"} className="auth-input mt-2"/></label>
                 {manualCategory === "database" && manualPlatform === "MongoDB" && <label className="flex items-center gap-2 text-sm font-medium"><input name="useTls" type="checkbox" className="size-4 accent-emerald-700"/>Use TLS for this MongoDB connection</label>}
                 <label className="text-sm font-medium">Environment<select name="environment" className="auth-input mt-2"><option>Production</option><option>Staging</option><option>Development</option></select></label>
