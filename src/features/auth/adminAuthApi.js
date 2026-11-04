@@ -51,4 +51,6 @@ export const adminAuthApi = {
   listServerAccounts: (token) => request(`${ADMIN_ACCOUNT_PATH}/servers`, { token }),
   addApiCredential: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/api-credentials`, details, token),
   listApiCredentials: (token) => request(`${ADMIN_ACCOUNT_PATH}/api-credentials`, { token }),
+  addWebAccount: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/web-accounts`, details, token),
+  listWebAccounts: (token) => request(`${ADMIN_ACCOUNT_PATH}/web-accounts`, { token }),
 };
