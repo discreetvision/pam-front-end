@@ -47,6 +47,6 @@ export const adminAuthApi = {
   addPostgresAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/postgres`, details, token),
   addMssqlAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/mssql`, details, token),
   addOracleAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/oracle`, details, token),
-  addServerAccount: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/servers/linux-macos`, details, token),
+  addServerAccount: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/servers/${details.osType === "windows" ? "windows" : "linux-macos"}`, details, token),
   listServerAccounts: (token) => request(`${ADMIN_ACCOUNT_PATH}/servers`, { token }),
 };
