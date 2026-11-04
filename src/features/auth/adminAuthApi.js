@@ -53,4 +53,6 @@ export const adminAuthApi = {
   listApiCredentials: (token) => request(`${ADMIN_ACCOUNT_PATH}/api-credentials`, { token }),
   addWebAccount: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/web-accounts`, details, token),
   listWebAccounts: (token) => request(`${ADMIN_ACCOUNT_PATH}/web-accounts`, { token }),
+  addCloudApplicationAccount: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/cloud-applications`, details, token),
+  listCloudApplicationAccounts: (token) => request(`${ADMIN_ACCOUNT_PATH}/cloud-applications`, { token }),
 };
