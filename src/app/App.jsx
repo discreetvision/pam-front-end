@@ -3,10 +3,13 @@ import PamApp from "../features/pam/PamApp";
 import { AdminAuthPage } from "../features/auth/AdminAuthPage";
 import { clearStoredSession, readStoredSession, writeStoredSession } from "../features/auth/authStorage";
 import { adminAuthApi } from "../features/auth/adminAuthApi";
+import { AdminInvitationPage } from "../features/auth/AdminInvitationPage";
 
 export default function App() {
   const [session, setSession] = useState(() => readStoredSession());
   const [profile, setProfile] = useState(null);
+  const invitationRoute = window.location.pathname === "/admin/invitation";
+  const invitationToken = new URLSearchParams(window.location.search).get("token") || "";
 
   useEffect(() => {
     if (!session?.token) {
@@ -52,6 +55,8 @@ export default function App() {
     setSession(null);
     setProfile(null);
   };
+
+  if (invitationRoute) return <AdminInvitationPage token={invitationToken}/>;
 
   if (!session?.token) {
     return <AdminAuthPage onAuthenticated={handleAuthenticated} />;
