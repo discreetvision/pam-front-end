@@ -21,10 +21,10 @@ export default function DirectoryIntegration({ accessToken, adminProfile }) {
   const [requestedRole, setRequestedRole] = useState('user'), [assignmentRoles, setAssignmentRoles] = useState({});
   const generation = useRef(0);
   const call = (path, method, body) => directoryApi(accessToken, path, method, body);
-  async function loadConnections() { const data = await call(''); setConnections(data.connections); return data.connections; }
+  async function loadConnections() { const data = await call(''); setConnections(data.connections.filter(c => c.provider !== 'google_workspace')); return data.connections; }
   async function loadDetail(id = selected) { if (!id) return; const version = ++generation.current; const data = await call(`/${id}`); if (version === generation.current) { setDetail(data); setMapping(data.connection.mapping); setIntervalValue(String(data.connection.intervalMinutes || '')); } }
   async function act(fn) { setBusy(true); setError(''); setNotice(''); try { await fn(); } catch (e) { setError(e.message); } finally { setBusy(false); } }
-  useEffect(() => { let cancelled = false; directoryApi(accessToken).then(data => { if (!cancelled) { setConnections(data.connections); setSelected(data.connections[0]?.id || ''); } }).catch(e => { if (!cancelled) setError(e.message); }); return () => { cancelled = true; }; }, [accessToken]);
+  useEffect(() => { let cancelled = false; directoryApi(accessToken).then(data => { if (!cancelled) { setConnections(data.connections.filter(c => c.provider !== 'google_workspace')); setSelected(data.connections.find(c => c.provider !== 'google_workspace')?.id || ''); } }).catch(e => { if (!cancelled) setError(e.message); }); return () => { cancelled = true; }; }, [accessToken]);
   useEffect(() => { setDetail(null); setResults(null); setChecked([]); setBaseDn(''); if (selected) loadDetail(selected).catch(e => setError(e.message)); return () => { generation.current++; }; }, [selected]);
   useEffect(() => { if (!selected || !detail?.runs.some(r => ['queued', 'running'].includes(r.status))) return; const timer = setInterval(() => loadDetail(selected).catch(() => {}), 5000); return () => clearInterval(timer); }, [selected, detail?.runs]);
   function edit(connection) { setError(''); setStep(1); setEditor(connection?.id || 'new'); setDraft(connection ? { ...empty, ...connection.configuration, title: connection.title, provider: connection.provider, secret: '' } : empty); }
