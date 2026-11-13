@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { pagePath, userPaths, accountPaths } from "./routes.mjs";
 import { useBrowserRoute, navigateBrowser } from "./useBrowserRoute";
 import { appConfig } from "../../config/appConfig";
@@ -7,7 +7,14 @@ import AccountBulkImport from "./AccountBulkImport";
 import DirectoryIntegration from "./DirectoryIntegration";
 import AdminUsers from "./users/AdminUsers";
 import UserDashboard from "./users/UserDashboard";
+import AssetActivity from "./connections/AssetActivity";
+import CommandActivity from "./connections/CommandActivity";
+const PamOverview = lazy(() => import("./PamOverview"));
 import AccountOverview from "./AccountOverview";
+import ConnectionNavigation from "./connections/ConnectionNavigation";
+const MongoConsole = lazy(() => import("./connections/MongoConsole"));
+const MysqlConsole = lazy(() => import("./connections/MysqlConsole"));
+const ConnectionsWorkspace = lazy(() => import("./connections/ConnectionsWorkspace"));
 import { Activity, BarChart3, Boxes, Building2, ChevronRight, ClipboardList, Cloud, Copy, Database, Fingerprint, Gauge, Grid2X2, KeyRound, LayoutDashboard, LogOut, Plus, Search, Server, Settings, ShieldAlert, ShieldCheck, Smartphone, Users } from "lucide-react";
 
 const adminSections = [
@@ -506,11 +513,11 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
           <Smartphone size={15} className="ml-1 text-slate-400" aria-label="Multi-factor authentication enabled" />
         </div>
       </header>
-      <aside className="pam-sidebar fixed bottom-0 left-0 top-16 z-10 hidden w-64 flex-col border-r border-slate-800 bg-slate-900 shadow-xl md:flex">
-        <div className="border-b border-slate-800 px-5 py-5"><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-slate-500">Workspace</p><p className="mt-1 text-sm font-semibold text-slate-100">Privileged access</p></div>
-        <nav aria-label="Dashboard sections" className="flex-1 overflow-y-auto px-3 py-4">
+      <aside className={(activeTop === "Connections" ? "connection-sidebar " : "") + "pam-sidebar fixed bottom-0 left-0 top-16 z-10 hidden w-64 flex-col border-r border-slate-800 bg-slate-900 shadow-xl md:flex"}>
+        <div className="border-b border-slate-800 px-5 py-5"><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-slate-500">{activeTop === "Connections" ? "Access workspace" : "Workspace"}</p><p className="mt-1 text-sm font-semibold text-slate-100">{activeTop === "Connections" ? "Connections" : "Privileged access"}</p></div>
+        {activeTop === "Connections" ? <ConnectionNavigation/> : <nav aria-label="Dashboard sections" className="flex-1 overflow-y-auto px-3 py-4">
           {dashboardNavigation.map((page) => { const Icon = dashboardIcons[page]; const selected = activeTop === "Dashboard" && activePage === page; return <button key={page} onClick={() => navigateTo(page)} className={`mb-1 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition ${selected ? "bg-[#155968] text-white shadow-md shadow-blue-950/30" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}><Icon size={18} strokeWidth={1.8} /><span>{page}</span>{selected && <span className="ml-auto size-1.5 rounded-full bg-blue-200" />}</button>; })}
-        </nav>
+        </nav>}
         <div className="border-t border-slate-800 p-4">
           <button onClick={onSignOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"><LogOut size={16} /> Sign out</button>
         </div>
@@ -522,7 +529,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
             {[...topNavigation.filter((item) => item !== "Bulk import" || isSuperAdmin), ...dashboardNavigation.filter((page) => page !== "Dashboard")].map((page) => <option key={page} value={page}>{page}</option>)}
           </select>
           <div className={(activePage === "Dashboard" && !isSuperAdmin ? "pam-dashboard " : "") + "pam-content-panel min-h-[calc(100vh-7rem)] rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8"}>
-            {!["Dashboard", "Privileged accounts", "Users & groups"].includes(activePage) && <div className="flex items-center gap-3 border-b border-slate-100 pb-5"><div className="grid size-11 place-items-center rounded-xl bg-teal-50 text-[#155968]"><Settings size={21} /></div><div><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{activePage}</h1></div></div>}
+            {!["Dashboard", "PAM", "Privileged accounts", "Users & groups", "Integrations", "MongoDB console", "MySQL console"].includes(activePage) && <div className="flex items-center gap-3 border-b border-slate-100 pb-5"><div className="grid size-11 place-items-center rounded-xl bg-teal-50 text-[#155968]"><Settings size={21} /></div><div><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{activePage}</h1></div></div>}
             {activePage === "Dashboard" ? <>
               {isSuperAdmin ? <>
                 <p className="mt-2 text-sm text-slate-500">Platform activity and administrator security.</p>
@@ -531,6 +538,8 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
               </> : <>
                 <header className="dashboard-hero"><div><p className="dashboard-eyebrow">PRIVILEGED ACCESS MANAGEMENT</p><h1>Workspace overview</h1><p className="dashboard-subtitle">Your people. Your accounts. One clear view.</p></div><div className="dashboard-shortcuts"><button onClick={() => navigateTo("Users & groups", "Users")}><Users size={16}/> Users <ChevronRight size={14}/></button><button onClick={() => openAccountInventory("All accounts")}><Boxes size={16}/> Accounts <ChevronRight size={14}/></button><button onClick={() => navigateTo("Users & groups", "Users", "Login monitoring")}><Activity size={16}/> Login activity <ChevronRight size={14}/></button></div></header>
                 <UserDashboard accessToken={accessToken} onOpenUsers={() => navigateTo("Users & groups", "Users")} onOpenLogins={() => navigateTo("Users & groups", "Users", "Login monitoring")}/>
+                <AssetActivity accessToken={accessToken}/>
+                <CommandActivity accessToken={accessToken}/>
                 <AccountOverview rows={accountRows} loading={accountInventoryLoading} error={accountError} onRefresh={refreshAccountLists} onOpen={openAccountInventory}/>
               </>}            </> : activePage === "Admin onboarding" && isSuperAdmin ? <>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Capture the customer organization, its PAM security and service setup, and the first administrator. The admin must enroll Microsoft Authenticator or another TOTP app at first sign-in.</p>
@@ -646,7 +655,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
                 {accountTab === "Add manually" && manualCategory === "server" && <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200"><div className="border-b border-slate-200 px-4 py-3"><h2 className="font-semibold">Server accounts</h2><p className="mt-1 text-sm text-slate-500">Validated SSH or WinRM endpoints and account metadata. Credentials are never returned here.</p></div><table className="w-full min-w-[1000px] text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">Server</th><th className="p-3">OS</th><th className="p-3">Protocol</th><th className="p-3">Host / port</th><th className="p-3">Username</th><th className="p-3">Purpose</th><th className="p-3">Auth</th><th className="p-3">Environment</th><th className="p-3">Status</th></tr></thead><tbody>{serverAccounts.map((account) => <tr key={account.id} className="border-t border-slate-100"><td className="p-3">{account.title}<span className="block text-xs text-slate-500">{account.tags?.join(", ") || "No tags"}</span></td><td className="p-3 uppercase">{account.osType}</td><td className="p-3">{account.connectionProtocol === "winrm_https" ? "WinRM HTTPS" : "SSH"}</td><td className="p-3">{account.host}:{account.port}</td><td className="p-3">{account.username}</td><td className="p-3 capitalize">{account.accountType}</td><td className="p-3">{account.authType === "ssh_key" ? "SSH key" : "Password"}</td><td className="p-3">{account.environment || "â€”"}</td><td className="p-3 capitalize">{account.status}</td></tr>)}</tbody></table>{!serverAccounts.length && <p className="p-4 text-sm text-slate-500">No server accounts saved yet.</p>}</div>}
                 {accountTab === "Import from files" && <AccountBulkImport accessToken={accessToken} onImportComplete={refreshAccountLists} />}
                 {accountTab === "Import from directory" && <DirectoryIntegration accessToken={accessToken} adminProfile={adminProfile} />}
-              </> : activePage === "Users & groups" ? <AdminUsers accessToken={accessToken} adminProfile={adminProfile} /> : activePage === "Integrations" || activePage === "Identity providers" ? <DirectoryIntegration accessToken={accessToken} adminProfile={adminProfile} /> : activePage === "Security settings" ? <>
+              </> : activePage === "PAM" ? <Suspense fallback={<p role="status">Loading PAM overview?</p>}><PamOverview accessToken={accessToken}/></Suspense> : activePage === "Users & groups" ? <AdminUsers accessToken={accessToken} adminProfile={adminProfile} /> : activePage === "MongoDB console" ? <Suspense fallback={<p role="status">Opening MongoDB console...</p>}><MongoConsole accessToken={accessToken} sessionId={route.consoleSessionId}/></Suspense> : activePage === "MySQL console" ? <Suspense fallback={<p role="status">Opening MySQL console...</p>}><MysqlConsole accessToken={accessToken} sessionId={route.consoleSessionId}/></Suspense> : activePage === "Integrations" ? <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-slate-500">Loading Connections...</p>}><ConnectionsWorkspace accessToken={accessToken}/></Suspense> : activePage === "Identity providers" ? <DirectoryIntegration accessToken={accessToken} adminProfile={adminProfile} /> : activePage === "Security settings" ? <>
                 <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">Two-factor authentication is required for administrator access. Select your method during first-time enrollment.</p>
                 <div className={`mt-6 rounded-xl border p-4 ${adminProfile?.mfaEnabled ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}><p className={`font-semibold ${adminProfile?.mfaEnabled ? "text-emerald-800" : "text-amber-800"}`}>{adminProfile?.mfaEnabled ? "Two-factor authentication enabled" : "Two-factor enrollment required"}</p><p className="mt-1 text-sm text-slate-600">Current method: {adminProfile?.mfaMethod === "email" ? "Email code" : adminProfile?.mfaMethod === "microsoft_authenticator" ? "Microsoft Authenticator" : "Google Authenticator"}.</p></div>
                 {mfaAction === "idle" && adminProfile?.totpEnabled && <div className="mt-6 grid gap-6 lg:grid-cols-2">

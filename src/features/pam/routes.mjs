@@ -1,3 +1,4 @@
+export const connectionPaths = { connections: "/connections", assets: "/connections/assets", accounts: "/connections/account-assignments", users: "/connections/user-assignments", sessions: "/connections/sessions" };
 export const userPaths = { 'All users': '/users', 'Add manually': '/users/new', 'Import from file': '/users/files', 'From directory': '/users/active-directory', 'Login monitoring': '/users/login-activity', 'Import history': '/users/files/history' };
 export const accountPaths = { 'Discover accounts': '/accounts', 'Add manually': '/accounts/new', 'Import from files': '/accounts/files', 'Import from directory': '/accounts/directory' };
 const pages = [
@@ -14,9 +15,13 @@ const pages = [
 ];
 export function pagePath(page) { return pages.find(row => row[0] === page)?.[1] || '/dashboard'; }
 export function resolveRoute(pathname) {
-  const path = pathname.replace(/\/+$/, '') || '/';
+  let path = pathname.replace(/\/+$/, '') || '/';
+  if (path === "/connections/groups") path = "/connections/assets";
+  const connectionView = Object.keys(connectionPaths).find(key => connectionPaths[key] === path);
+  const mongoRoute = path.match(/^\/connections\/mongodb\/([a-f0-9-]{36})$/i);
+  const mysqlRoute = path.match(/^\/connections\/mysql\/([a-f0-9-]{36})$/i);
   const userTab = Object.keys(userPaths).find(key => userPaths[key] === path);
   const accountTab = Object.keys(accountPaths).find(key => accountPaths[key] === path);
-  const match = userTab ? ['Users & groups', path, 'Users'] : accountTab ? ['Privileged accounts', path, 'Account'] : pages.find(row => row[1] === path);
-  return { page: match?.[0] || 'Dashboard', top: match?.[2] || 'Dashboard', userTab: userTab || 'All users', accountTab: accountTab || 'Discover accounts', found: Boolean(match) || path === '/' };
+  const match = mongoRoute ? ['MongoDB console', path, 'Connections'] : mysqlRoute ? ['MySQL console', path, 'Connections'] : connectionView ? ['Integrations', path, 'Connections'] : userTab ? ['Users & groups', path, 'Users'] : accountTab ? ['Privileged accounts', path, 'Account'] : pages.find(row => row[1] === path);
+  return { consoleSessionId: mongoRoute?.[1] || mysqlRoute?.[1], connectionView: connectionView || 'connections', page: match?.[0] || 'Dashboard', top: match?.[2] || 'Dashboard', userTab: userTab || 'All users', accountTab: accountTab || 'Discover accounts', found: Boolean(match) || path === '/' };
 }

@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveRoute, pagePath, userPaths, accountPaths } from '../src/features/pam/routes.mjs';
+import { resolveRoute, pagePath, userPaths, accountPaths, connectionPaths } from '../src/features/pam/routes.mjs';
+test('Connections views have refreshable browser URLs', () => {
+  for (const [view, path] of Object.entries(connectionPaths)) { assert.equal(resolveRoute(path).connectionView, view); assert.equal(resolveRoute(path).top, 'Connections'); }
+});
+
+test('removed Asset groups URLs open Assets and are absent from section navigation', () => {
+  assert.equal(connectionPaths.groups, undefined);
+  assert.equal(resolveRoute('/connections/groups').connectionView, 'assets');
+  assert.equal(resolveRoute('/connections/groups/').top, 'Connections');
+});
+test('MySQL console URLs restore the session and Connections navigation', () => {
+  const id = '01234567-89ab-4cde-8fab-0123456789ab';
+  assert.equal(resolveRoute('/connections/mysql/'+id).page, 'MySQL console');
+  assert.equal(resolveRoute('/connections/mysql/'+id).consoleSessionId, id);
+  assert.equal(resolveRoute('/connections/mysql/'+id).top, 'Connections');
+});
+test('MongoDB console URLs restore the session and Connections navigation', () => {
+  const id = '01234567-89ab-4cde-8fab-0123456789ab';
+  const route = resolveRoute('/connections/mongodb/'+id);
+  assert.equal(route.page, 'MongoDB console');
+  assert.equal(route.consoleSessionId, id);
+  assert.equal(route.top, 'Connections');
+});
 
 test('all user URLs resolve to their own tab and Users navigation', () => {
   for (const [tab, path] of Object.entries(userPaths)) {
