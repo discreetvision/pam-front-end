@@ -1,24 +1,26 @@
 import { useState } from 'react';
+import kubernesisLogo from "../../assets/kubernesis-logo.png";
+import SolutionFooter from "../../components/SolutionFooter";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
 import LoginRoleTabs from '../auth/LoginRoleTabs';
 
 export default function UserSignIn({ email, setEmail, password, setPassword, newPassword, setNewPassword, code, setCode, pending, enrollment, error, busy, login, finish, onReset, onRetryEnrollment }) {
   const [visible, setVisible] = useState(false);
-  return <main className="auth-page min-h-screen bg-[var(--app-canvas)] text-slate-900">
-    <div className="auth-grid mx-auto grid min-h-screen max-w-[1400px] lg:grid-cols-[1.1fr_.9fr]">
+  return <div className="auth-page flex min-h-screen flex-col bg-[var(--app-canvas)] text-slate-900">
+    <main className="auth-grid mx-auto grid w-full max-w-[1400px] flex-1 lg:grid-cols-[1.1fr_.9fr]">
       <section className="hidden flex-col justify-between px-12 py-12 lg:flex xl:px-20">
-        <a href="/user/login" className="flex items-center gap-3 text-lg font-semibold text-[var(--app-ink)]"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--app-canvas)] font-bold text-[var(--app-ink)]">P</span>KubernesisPam</a>
+        <a href="/user/login" className="flex items-center gap-3 text-lg font-semibold text-[var(--app-ink)]"><img src={kubernesisLogo} alt="" className="h-10 w-auto max-w-32 shrink-0 object-contain" />KSPLPAM</a>
         <div className="max-w-xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-[var(--app-border)] bg-[var(--app-canvas)] px-3 py-2 text-xs font-semibold tracking-widest text-[var(--app-ink)]"><ShieldCheck size={15}/> SECURE USER ACCESS</span>
           <h1 className="mt-6 text-5xl font-semibold leading-tight tracking-tight text-[var(--app-ink)] xl:text-6xl">Your access.<br/>Protected at every step.</h1>
           <p className="mt-6 max-w-md text-base leading-7 text-slate-400">Sign in to connect to the resources assigned to you.</p>
           <div className="mt-9 grid grid-cols-3 gap-3">{[['MFA', 'Verified sign-in'], ['Access', 'Assigned resources'], ['Sessions', 'Protected connections']].map(([title, text]) => <div key={title} className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-canvas)] p-4"><p className="font-semibold text-[var(--app-ink)]">{title}</p><p className="mt-1 text-xs text-slate-500">{text}</p></div>)}</div>
         </div>
-        <p className="text-xs text-slate-500">KubernesisPam &middot; Privileged access management</p>
+        <p className="text-xs text-slate-500">KSPLPAM &middot; Privileged access management</p>
       </section>
-      <section className="flex min-h-screen items-center justify-center p-4 sm:p-8">
+      <section className="flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-[520px] rounded-3xl border border-[var(--app-border)] bg-white p-6 shadow-[0_12px_40px_rgba(24,24,27,.08)] sm:p-9">
-          <p className="mb-6 text-sm font-semibold text-[var(--app-ink)] lg:hidden">KubernesisPam</p>
+          <p className="mb-6 text-sm font-semibold text-[var(--app-ink)] lg:hidden">KSPLPAM</p>
 
           {pending && <button type="button" disabled={busy} onClick={onReset} className="mb-6 inline-flex items-center gap-2 text-sm text-slate-500"><ArrowLeft size={16}/>Back to sign in</button>}
           <p className="text-xs font-bold tracking-[.3em] text-[var(--app-ink)]">{pending ? 'VERIFY YOUR ACCOUNT' : 'USER SIGN IN'}</p>
@@ -40,6 +42,7 @@ export default function UserSignIn({ email, setEmail, password, setPassword, new
           <p className="mt-6 flex items-center justify-center gap-2 text-xs text-slate-400"><ShieldCheck size={14}/>Protected with multi-factor authentication</p>
         </div>
       </section>
-    </div>
-  </main>;
+    </main>
+    <SolutionFooter />
+  </div>;
 }

@@ -1,0 +1,33 @@
+.user-terminal { overflow: hidden; border: 1px solid #334155; border-radius: 10px; margin-bottom: 12px; }
+.user-terminal__title { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid #334155; font-size: 12px; font-weight: 600; }
+.user-terminal__log { min-height: 110px; max-height: 360px; overflow: auto; overscroll-behavior: contain; scrollbar-color: #475569 #080b0e; padding: 12px 14px; }
+.user-terminal__entry + .user-terminal__entry { margin-top: 12px; padding-top: 12px; border-top: 1px solid #283441; }
+.user-terminal__command { margin-bottom: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.user-terminal__error, .user-terminal__empty { overflow-wrap: anywhere; font-size: 12px; }
+.user-terminal__error strong { margin-inline-end: 5px; }
+.user-terminal__result > div { max-height: none; }
+.user-terminal__result th, .user-terminal__result td { border-color: #283441; }
+.user-terminal__result > div, .user-terminal__result p { border-color: #334155; }
+
+@layer ivoryOverrides {
+  #root textarea.user-terminal__input {
+    background: #080b0e !important;
+    color: #facc15 !important;
+    border-color: #334155 !important;
+    caret-color: #facc15;
+  }
+  #root .user-terminal,
+  #root .user-terminal :is(div, pre, table, thead, tbody, tr, th, td, p) {
+    background-color: #080b0e !important;
+    color: #cbd5e1 !important;
+  }
+  #root .user-terminal .user-terminal__title { background-color: #111821 !important; }
+  #root .user-terminal .user-terminal__command,
+  #root .user-terminal .user-terminal__command span { color: #facc15 !important; }
+  #root .user-terminal .user-terminal__result,
+  #root .user-terminal .user-terminal__result * { color: #86efac !important; }
+  #root .user-terminal .user-terminal__error,
+  #root .user-terminal .user-terminal__error strong { color: #fca5a5 !important; }
+  #root .user-terminal .user-terminal__log::-webkit-scrollbar-track { background: #080b0e !important; }
+  #root .user-terminal .user-terminal__log::-webkit-scrollbar-thumb { background: #475569 !important; border-color: #080b0e !important; }
+}

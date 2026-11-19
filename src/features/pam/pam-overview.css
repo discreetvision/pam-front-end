@@ -54,12 +54,6 @@
 .po-empty p { max-width:230px; color:#9aabb5; font-size:11px; line-height:1.7; }
 .po-text-link { display:flex; align-items:center; gap:6px; margin-top:16px; font-size:11px; font-weight:600; color:#00758f; }
 .po-bottom-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; margin-top:16px; }
-.po-composition { display:grid; gap:14px; margin-top:20px; }
-.po-composition button { display:grid; grid-template-columns:65px 1fr 28px; align-items:center; gap:12px; text-align:left; }
-.po-composition span { font-size:11px; color:#738a98; }
-.po-composition button > div { height:7px; border-radius:5px; background:#eff4f7; overflow:hidden; }
-.po-composition i { display:block; height:100%; border-radius:5px; }
-.po-composition strong { text-align:right; font-size:12px; color:#4b6575; font-weight:600; }
 .po-watch { display:grid; margin-top:10px; }
 .po-watch > * { display:flex; align-items:center; gap:12px; width:100%; text-align:left; border-bottom:1px solid #eff3f6; padding:12px 0; }
 .po-watch > *:last-child { border-bottom:0; padding-bottom:0; }

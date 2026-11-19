@@ -1,4 +1,6 @@
 import { useState } from "react";
+import kubernesisLogo from "../../assets/kubernesis-logo.png";
+import SolutionFooter from "../../components/SolutionFooter";
 import { ArrowLeft, CheckCircle2, Copy, Eye, EyeOff, KeyRound, LockKeyhole, QrCode, ShieldCheck, Smartphone } from "lucide-react";
 import { adminAuthApi } from "./adminAuthApi";
 
@@ -103,22 +105,22 @@ export function AdminAuthPage({ onAuthenticated }) {
   const title = view === "setup" ? "Create the PAM owner" : view === "chooseMfa" ? "Choose your 2FA method" : view === "verify" ? "Verify your Two-Factor Authentication" : view === "enroll" ? "Secure Your Account" : view === "recovery" ? "Save your recovery codes" : "Welcome back";
 
   return (
-    <main className="auth-page min-h-screen bg-[var(--app-canvas)] text-slate-900">
-      <div className="auth-grid mx-auto grid min-h-screen max-w-[1400px] lg:grid-cols-[1.1fr_.9fr]">
+    <div className="auth-page flex min-h-screen flex-col bg-[var(--app-canvas)] text-slate-900">
+      <main className="auth-grid mx-auto grid w-full max-w-[1400px] flex-1 lg:grid-cols-[1.1fr_.9fr]">
         <section className="hidden flex-col justify-between px-12 py-12 lg:flex xl:px-20">
-          <a className="flex items-center gap-3 text-lg font-semibold tracking-tight text-[var(--app-ink)]" href="#/"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--app-canvas)] font-bold text-[var(--app-ink)]">P</span>KubernesisPam</a>
+          <a className="flex items-center gap-3 text-lg font-semibold tracking-tight text-[var(--app-ink)]" href="#/"><img src={kubernesisLogo} alt="" className="h-10 w-auto max-w-32 shrink-0 object-contain" />KSPLPAM</a>
           <div className="max-w-xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--app-border)] bg-[var(--app-canvas)] px-3 py-2 text-xs font-bold tracking-widest text-[var(--app-ink)]"><ShieldCheck size={15}/> PRIVILEGED ACCESS MANAGEMENT</div>
             <h1 className="text-5xl font-semibold leading-tight tracking-tight text-[var(--app-ink)] xl:text-6xl">Every privileged action, protected.</h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Secure administrator access with a required authenticator check at every sign-in.</p>
             <div className="mt-9 grid grid-cols-3 gap-3">{[["MFA", "Authenticator access"], ["RBAC", "Role-based views"], ["Audit", "Sign-in tracking"]].map(([a, b]) => <div key={a} className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-canvas)] p-4"><p className="font-semibold text-[var(--app-ink)]">{a}</p><p className="mt-1 text-xs text-slate-500">{b}</p></div>)}</div>
           </div>
-          <p className="text-xs text-slate-600">© 2026 KubernesisPam · Secure administrator access</p>
+          <p className="text-xs text-slate-600">© 2026 KSPLPAM · Secure administrator access</p>
         </section>
 
-        <section className="flex min-h-screen items-center justify-center p-4 sm:p-8">
+        <section className="flex items-center justify-center p-4 sm:p-8">
           <div className="w-full max-w-[520px] rounded-3xl border border-[var(--app-border)] bg-white p-6 shadow-[0_12px_40px_rgba(24,24,27,.08)] sm:p-9">
-            <div className="mb-7 flex items-center gap-2 text-sm font-semibold text-[var(--app-ink)] lg:hidden"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--app-canvas)] font-bold text-[var(--app-ink)]">P</span>KubernesisPam</div>
+            <div className="mb-7 flex items-center gap-2 text-sm font-semibold text-[var(--app-ink)] lg:hidden"><img src={kubernesisLogo} alt="" className="h-8 w-auto max-w-28 shrink-0 object-contain" />KSPLPAM</div>
 
             {["setup", "chooseMfa", "enroll"].includes(view) && <button type="button" onClick={() => { if (view === "enroll") leaveEnrollment(); else { feedback(); setView("login"); } }} className="mb-6 flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-800"><ArrowLeft size={16}/>Back to sign in</button>}
             <p className="text-xs font-bold tracking-[.40em] text-[var(--app-ink)]">{view === "setup" ? "FIRST-TIME SETUP" : view === "enroll" ? "REQUIRED SECURITY SETUP" : view === "recovery" ? "ONE-TIME DISPLAY" : view === "verify" ? "MULTI-FACTOR AUTHENTICATION" : "SECURE SIGN IN"}</p>
@@ -169,7 +171,8 @@ export function AdminAuthPage({ onAuthenticated }) {
             <div className="mt-6 flex items-center justify-center gap-2 rounded-lg bg-[#f3faf8] py-2.5 text-xs text-[#438174]"><KeyRound size={14}/> Sign-ins and MFA events are audited</div>
           </div>
         </section>
-      </div>
-    </main>
+      </main>
+      <SolutionFooter />
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { AdminAuthPage } from "../features/auth/AdminAuthPage";
 import { clearStoredSession, readStoredSession, writeStoredSession } from "../features/auth/authStorage";
 import { adminAuthApi } from "../features/auth/adminAuthApi";
 import { AdminInvitationPage } from "../features/auth/AdminInvitationPage";
+import SolutionFooter from "../components/SolutionFooter";
 const TeamLeadWorkspace = lazy(() => import('../features/workspace/TeamLeadWorkspace'));
 import UserPortal from '../features/user/UserPortal';
 
@@ -60,7 +61,14 @@ export default function App() {
   };
 
   if (userRoute) return <UserPortal/>;
-  if (invitationRoute) return <AdminInvitationPage token={invitationToken}/>;
+  if (invitationRoute) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <AdminInvitationPage token={invitationToken} />
+        <SolutionFooter />
+      </div>
+    );
+  }
 
   if (!session?.token) {
     return <AdminAuthPage onAuthenticated={handleAuthenticated} />;

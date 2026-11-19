@@ -1,4 +1,5 @@
 import { ChevronRight, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
+import SolutionFooter from "../../components/SolutionFooter";
 import './workspace.css';
 
 export function Empty({ icon: Icon = ShieldCheck, title, description, action }) {
@@ -30,7 +31,7 @@ export default function WorkspaceShell({ role, name, email, tabs, tab, setTab, t
   return <div className={'rw-shell ' + className}>
     <a className="rw-skip-link" href="#workspace-content">Skip to content</a>
     <aside className="rw-sidebar">
-      <a href={role === 'Team Lead' ? '/?role=Lead' : '/user/dashboard'} className="rw-brand"><span><ShieldCheck size={23}/></span><div>KubernesisPam<small>Privileged access</small></div></a>
+      <a href={role === 'Team Lead' ? '/?role=Lead' : '/user/dashboard'} className="rw-brand"><span><ShieldCheck size={23}/></span><div>KSPLPAM<small>Privileged access</small></div></a>
       <div className="rw-role">{role} workspace</div>
       <nav aria-label={role + ' navigation'}>{tabs.map(({ label, icon: Icon, href }) => {
         const content = <><Icon size={18}/><span>{label}</span>{['Requests & Approvals', 'My Requests'].includes(label) && pending > 0 && <b>{pending}</b>}{tab === label && <ChevronRight size={14}/>}</>;
@@ -52,13 +53,13 @@ export default function WorkspaceShell({ role, name, email, tabs, tab, setTab, t
         </div>
       </header>
       <main id="workspace-content" tabIndex={-1} className="rw-main">
-        <div className="rw-page-head"><div><p className="rw-eyebrow">{role === 'Team Lead' ? 'YOUR TEAM, IN FOCUS' : 'YOUR PERSONAL WORKSPACE'}</p><h1>{title || tab}</h1><p>{description}</p></div>{toolbar}</div>
+        <div className="rw-page-head"><div><h1>{title || tab}</h1>{tab!=='Dashboard'&&description&&<p>{description}</p>}</div>{toolbar}</div>
         {error && <div role="alert" className="rw-message rw-error">{error}</div>}
         {notice && <div role="status" className="rw-message">{notice}</div>}
         {busy && <p role="status" className="rw-loading">Updating workspace...</p>}
         {children}
       </main>
-      <footer className="rw-footer"><span>KubernesisPam</span><span>Protected access &middot; {role}</span></footer>
+      <SolutionFooter />
     </div>
   </div>;
 }

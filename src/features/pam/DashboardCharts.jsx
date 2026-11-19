@@ -1,4 +1,38 @@
+import './dashboard-charts.css';
+
 const palette = ['#287f72', '#6787dc', '#bc83bd', '#e4ae57', '#63b6c3'];
+const statusColors = ['#007b70', '#4869af', '#ab671b', '#855487', '#626b7b'];
+
+export function Distribution({ rows, variant = 'ring', totalLabel }) {
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+  let start = 0;
+  const slices = rows.map((row, index) => {
+    const width = total ? row.count / total * 100 : 0;
+    const color = row.color || statusColors[index % statusColors.length];
+    const slice = { ...row, width, color, start };
+    start += width;
+    return slice;
+  });
+  const gradient = slices.filter(slice => slice.width).map(slice =>
+    `${slice.color} ${slice.start}% ${slice.start + slice.width}%`,
+  ).join(', ');
+  return (
+    <figure className={'pam-distribution pam-distribution-' + variant}>
+      {variant === 'ring' ? (
+        <div style={total ? { backgroundImage: `conic-gradient(${gradient})` } : undefined}>
+          <div><strong>{total}</strong><span>{totalLabel}</span></div>
+        </div>
+      ) : (
+        <div className="pam-distribution-track" aria-hidden="true">
+          {slices.filter(slice => slice.width).map(slice => <span key={slice.label} style={{width: slice.width + '%', backgroundColor: slice.color}}/>)}
+        </div>
+      )}
+      <ul className="pam-distribution-legend" aria-label={totalLabel}>
+        {slices.map(slice => <li key={slice.label}><i aria-hidden="true" style={{backgroundColor: slice.color}}/><span>{slice.label}</span><strong>{slice.count}</strong></li>)}
+      </ul>
+    </figure>
+  );
+}
 export function Gauge({ value, total, label, color = '#287f72' }) {
   const percent = total ? Math.round(value / total * 100) : 0;
   return <div className="mx-auto w-56 max-w-full"><svg viewBox="0 0 200 125" role="img" aria-label={`${label}: ${value} of ${total}`}><path d="M25 100 A75 75 0 0 1 175 100" fill="none" stroke="#edf1f5" strokeWidth="16" strokeLinecap="round"/><path d="M25 100 A75 75 0 0 1 175 100" fill="none" stroke={color} strokeWidth="16" strokeLinecap={value ? 'round' : 'butt'} pathLength="100" strokeDasharray={`${percent} 100`}/><text x="100" y="88" textAnchor="middle" fill="#173b3a" fontSize="32" fontWeight="600">{percent}%</text><text x="100" y="109" textAnchor="middle" fill="#85909f" fontSize="10">{label}</text></svg></div>;

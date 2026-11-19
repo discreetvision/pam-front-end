@@ -1,20 +1,72 @@
-
-import {useEffect,useState} from 'react';
-import {KeyRound,ClipboardCheck,Pencil} from 'lucide-react';
-import {workspaceApi} from '../../workspace/workspaceApi';
+import { useState } from 'react';
+import { ClipboardCheck, Pencil } from 'lucide-react';
+import ApprovalDuration from './ApprovalDuration';
+import { workspaceApi } from '../../workspace/workspaceApi';
 import useModalFocus from '../../workspace/useModalFocus';
 import './smart-groups.css';
-export default function SmartResourceActions({resource,token,onRefresh,lead=false}){
- const [mode,setMode]=useState(''),[reason,setReason]=useState(''),[code,setCode]=useState(''),[account,setAccount]=useState(''),[name,setName]=useState(''),[minutes,setMinutes]=useState(60),[secret,setSecret]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
- const smart=resource.smart;
- function close(){setMode('');setSecret(null);setCode('');setReason('');setError('');}
- useModalFocus(!!mode,close,busy);
- useEffect(()=>{if(secret===null)return;const timer=setTimeout(()=>{setSecret(null);setNotice('Credential display cleared.');},30000);return()=>clearTimeout(timer);},[secret]);
- useEffect(()=>{function hide(){if(document.visibilityState!=='visible')setSecret(null);}document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[]);
- if(!smart)return null;
- const approval=smart.approval!=='none'&&!['approved','not_required'].includes(smart.approvalState);
- function open(value){setMode(value);setReason('');setError('');setNotice('');setSecret(null);setCode('');setName(resource.asset.name);setAccount(smart.revealAccounts?.[0]?.id||'');}
- const root=lead?'/api/v1/admin/smart-groups/runtime':'/api/v1/user/smart-groups';
- async function submit(e){e.preventDefault();setBusy(true);setError('');try{let r;if(mode==='request')r=await workspaceApi(root+'/requests',token,'POST',{grantId:resource.id,reason,durationMinutes:Number(minutes)});else if(mode==='reveal')r=await workspaceApi(root+'/reveal/'+resource.id,token,'POST',{reason,code,...(account?{accountId:account}:{})});else r=await workspaceApi(root+'/manage/'+resource.id,token,'PATCH',{name,reason});setCode('');if(mode==='reveal'){setSecret(typeof r.secret==='string'?r.secret:JSON.stringify(r.secret,null,2));setNotice(r.message);}else{close();onRefresh?.();}}catch(e){setError(e.message);setCode('');}finally{setBusy(false);}}
- return <><div className="sg-resource-actions">{approval&&<button className="rw-action" disabled={smart.approvalState==='pending'} onClick={()=>open('request')}><ClipboardCheck size={13}/>{smart.approvalState==='pending'?'Approval pending':'Request approval'}</button>}{smart.canReveal&&<button className="rw-action" onClick={()=>open('reveal')}><KeyRound size={13}/>Reveal</button>}{smart.canManage&&<button className="rw-action" onClick={()=>open('manage')}><Pencil size={13}/>Rename</button>}</div>{mode&&<div className="rw-modal-backdrop"><section className="rw-modal" role="dialog" aria-modal="true" aria-labelledby="resource-action-title"><div className="rw-panel-head"><h2 id="resource-action-title">{mode==='request'?'Request access approval':mode==='reveal'?'Reveal credential':'Rename resource'}</h2><button className="rw-action" disabled={busy} onClick={close}>Close</button></div><form className="rw-form" onSubmit={submit}><strong>{resource.asset.name}</strong>{mode==='request'&&<><p>Required review: {smart.approval.replaceAll('_',' ')}. Approved access expires automatically.</p><label>Access duration (minutes)<input required type="number" min={5} max={240} value={minutes} onChange={e=>setMinutes(e.target.value)}/></label></>}{mode==='manage'&&<label>Display name<input required minLength={2} maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>}{mode==='reveal'&&<>{smart.revealAccounts?.length>1&&<label>Account<select value={account} onChange={e=>setAccount(e.target.value)}>{smart.revealAccounts.map(a=><option key={a.id} value={a.id}>{a.title} / {a.username}</option>)}</select></label>}<label>Fresh authenticator code<input required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)}/></label><small>Use a new code. Sign-in and reveal codes cannot be reused.</small></>}<label>Business reason<textarea autoFocus required minLength={10} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/></label>{error&&<p className="rw-message rw-error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{secret!==null&&<pre className="sg-secret">{secret}</pre>}<button className="rw-action rw-primary" disabled={busy||secret!==null}>{busy?'Working...':mode==='request'?'Submit request':mode==='reveal'?'Verify and reveal':'Save name'}</button></form></section></div>}</>;
+
+export default function SmartResourceActions({ resource, token, onRefresh, lead = false }) {
+  const [mode, setMode] = useState('');
+  const [reason, setReason] = useState('');
+  const [name, setName] = useState('');
+  const [minutes, setMinutes] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const smart = resource.smart;
+  function close() { setMode(''); setReason(''); setError(''); }
+  useModalFocus(!!mode, close, busy);
+  if (!smart) return null;
+
+  const approval = lead && smart.approval !== 'none' && !['approved', 'not_required'].includes(smart.approvalState);
+  const requesting = mode === 'request';
+  const maxMinutes = smart.approvalMinutes ?? 60;
+  function open(value) {
+    setMode(value);
+    setReason('');
+    setError('');
+    setName(resource.asset.name);
+    setMinutes('');
+  }
+
+  const root = lead ? '/api/v1/admin/smart-groups/runtime' : '/api/v1/user/smart-groups';
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      if (requesting) {
+        await workspaceApi(root + '/requests', token, 'POST', {grantId: resource.id, reason, durationMinutes: Number(minutes)});
+      } else {
+        await workspaceApi(root + '/manage/' + resource.id, token, 'PATCH', {name, reason});
+      }
+      close();
+      onRefresh?.();
+    } catch (cause) { setError(cause.message); }
+    finally { setBusy(false); }
+  }
+
+  return <>
+    <div className="sg-resource-actions">
+      {approval && <button className="rw-action" disabled={smart.approvalState === 'pending'} onClick={() => open('request')}><ClipboardCheck size={13}/>{smart.approvalState === 'pending' ? 'Approval pending' : 'Request approval'}</button>}
+      {smart.canManage && <button className="rw-action" onClick={() => open('manage')}><Pencil size={13}/>Rename</button>}
+    </div>
+    {mode && <div className="rw-modal-backdrop">
+      <section className="rw-modal" role="dialog" aria-modal="true" aria-labelledby="resource-action-title">
+        <div className="rw-panel-head">
+          <h2 id="resource-action-title">{requesting ? 'Request access approval' : 'Rename resource'}</h2>
+          <button className="rw-action" disabled={busy} onClick={close}>Close</button>
+        </div>
+        <form className="rw-form" onSubmit={submit}>
+          <strong>{resource.asset.name}</strong>
+          {requesting ? <>
+            <p>{smart.approval === 'both' ? 'Team Lead and Admin' : smart.approval === 'lead' ? 'Team Lead' : 'Admin'} review. Access starts after final approval.</p>
+            <ApprovalDuration {...{maxMinutes,minutes,setMinutes,busy}}/>
+          </> : <label>Display name<input required minLength={2} maxLength={120} value={name} onChange={event => setName(event.target.value)}/></label>}
+          <label>Business reason<textarea autoFocus required minLength={10} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)}/></label>
+          {error && <p className="rw-message rw-error" role="alert">{error}</p>}
+          <button className="rw-action rw-primary" disabled={busy}>{busy ? 'Working…' : requesting ? 'Submit request' : 'Save name'}</button>
+        </form>
+      </section>
+    </div>}
+  </>;
 }

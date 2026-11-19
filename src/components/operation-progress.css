@@ -1,0 +1,28 @@
+.operation-progress {
+  display: grid;
+  gap: 7px;
+  color: #155968;
+  font-size: 12px;
+  font-weight: 600;
+}
+.operation-progress-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #dbe8e4;
+}
+.operation-progress-track i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #155968, #53b59d);
+  animation: pam-progress 1.25s ease-in-out infinite;
+}
+@keyframes pam-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .operation-progress-track i { animation: none; }
+}

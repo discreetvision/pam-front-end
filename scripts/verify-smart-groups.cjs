@@ -27,7 +27,7 @@ async function setup(){
  const names=['Payroll database','Customer analytics','Support workspace','Inventory reporting','Operations database','Audit archive'];
  for(let i=0;i<f.assets.length;i++){
  await tx.connectionAsset.create({data:{id:f.assets[i],organizationId:admin.organizationId,createdBy:admin.id,name:names[i],protocol:'SQL',host:f.assets[i]+'.example.invalid',port:3306}});
- await tx.privilegedAccount.create({data:{id:f.accounts[i],organizationId:admin.organizationId,createdByAdminId:admin.id,title:'UI verification account',category:'database',platform:'mysql',host:f.assets[i]+'.example.invalid',username:'qa_read_only',port:3306,passwordCiphertext:auth.encryptSecret(randomUUID())}});
+ await tx.privilegedAccount.create({data:{id:f.accounts[i],organizationId:admin.organizationId,createdByAdminId:admin.id,title:'UI verification account',category:'database',platform:'mysql',host:f.assets[i]+'.example.invalid',username:'qa_read_only',port:3306,databaseName:i===0?'reporting':null,passwordCiphertext:auth.encryptSecret(randomUUID())}});
  const policy=require('./src/validators/access-policy.validator').policy.parse({databases:['reporting'],targets:['users'],allowedOperations:['SELECT'],expiresAt:new Date(Date.now()+(i===4?2:30)*86400000).toISOString()});
  await tx.connectionAssignment.create({data:{id:f.assignments[i],organizationId:admin.organizationId,createdBy:admin.id,assetId:f.assets[i],kind:'user',subjectId:f.user,accessPolicy:policy}});
  await tx.connectionAssignment.create({data:{organizationId:admin.organizationId,createdBy:admin.id,assetId:f.assets[i],kind:'account',subjectId:f.accounts[i],accountType:'database'}});
@@ -77,15 +77,232 @@ async function page(route){await send('Page.navigate',{url:'http://localhost:517
  await page('/smart-groups/users/new');await wait('document.querySelectorAll(".sg-picker-list input").length>0');await field('Name','Reporting team');await field('Group owner',fixture.lead,'select');await evaluate('document.querySelector(".sg-picker-list input").click()');await button('Preview group');await wait('!!document.querySelector(".sg-preview")');await button('Confirm and save');await wait('!!document.querySelector(".sg-detail-summary")');const userGroup=await evaluate('location.pathname.split("/").at(-1)');
  await button('Give access');await wait('document.querySelector("h1").textContent.includes("Create assignment")');await field('Asset Group',assetGroup,'select');await field('Target',userGroup,'select');await button('Preview access');await wait('!!document.querySelector(".sg-preview")');await screenshot('assignment-preview');await button('Confirm and save');await wait('location.pathname==="/smart-groups/assignments"&&document.body.innerText.includes("Reporting team")');await screenshot('assignments');
  await evaluate('history.back()');await wait('location.pathname.endsWith("/new")');await evaluate('history.forward()');await wait('location.pathname==="/smart-groups/assignments"');await send('Page.reload');await wait('document.body.innerText.includes("Reporting team")&&!!document.querySelector(".sg-filters")');
+ if (!process.argv.includes('--assignments-only')) {
  await button('Who can reach what');await wait('!!document.querySelector(".sg-trace")');await evaluate('(()=>{const x=document.querySelector(".sg-trace select");x.value=x.options[1].value;x.dispatchEvent(new Event("change",{bubbles:true}));})()');await button('Show access paths');await wait('document.querySelector(".sg-trace").innerText.includes("Alex Morgan")');await screenshot('access-trace');await button('Close');
  await evaluate('sessionStorage.clear();sessionStorage.setItem("pam.user.token",'+JSON.stringify(token)+');location.href="/user/assets"');await wait('document.querySelectorAll(".up-asset-card").length===1');assert(await evaluate('document.body.innerText.includes("View only")'));await screenshot('user-view-only');
  // Give the existing assignment time-limited, two-stage approval via the same service contract.
- docker(prefix+'(async()=>{const a=await db.smartAssignment.findFirst({where:{organizationId:f.organization}});const p=require("./src/validators/access-policy.validator").policy.parse({databases:["reporting"],targets:["users"],allowedOperations:["SELECT"]});await db.smartAssignment.update({where:{id:a.id},data:{level:"connect",rules:{...a.rules,approval:"both"},databasePolicy:p,version:{increment:1}}});})().finally(()=>db.$disconnect());');
- await send('Page.reload');await wait('document.body.innerText.includes("Request approval")');await button('Request approval');await wait('!!document.querySelector("[role=dialog]")');await field('Business reason','Review production reporting access','textarea');await button('Submit request');await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Approval pending")');await screenshot('user-approval-pending');
+ docker(prefix+'(async()=>{const a=await db.smartAssignment.findFirst({where:{organizationId:f.organization}});const p=require("./src/validators/access-policy.validator").policy.parse({databases:["reporting"],targets:["users"],allowedOperations:["SELECT"]});await db.smartAssignment.update({where:{id:a.id},data:{level:"connect",rules:{...a.rules,approval:"both",approvalMinutes:35},databasePolicy:p,version:{increment:1}}});})().finally(()=>db.$disconnect());');
+ await send('Page.reload');
+ await wait('document.body.innerText.includes("Approval required")');
+ assert.equal(await evaluate(`document.querySelectorAll('a[href="/user/requests/new"]').length`),0);
+ assert(!await evaluate('Array.from(document.querySelectorAll("button")).some(button=>button.textContent.includes("Request approval"))'));
+ await send('Page.navigate',{url:'http://localhost:5173/user/requests'});
+ await wait(`document.querySelectorAll('a[href="/user/requests/new"]').length===1`);
+ await evaluate(`document.querySelector('a[href="/user/requests/new"]').click()`);
+ await wait(`!!document.querySelector('option[value^="team:"]')`);
+ await field('Resource','team:'+fixture.team+':'+fixture.assets[0],'select');
+ await field('Business reason','Verify team resource access request','textarea');
+ await button('Submit request');
+ await wait('location.pathname==="/user/requests"&&document.body.innerText.includes("Payroll database")');
+ await evaluate(`document.querySelector('a[href="/user/requests/new"]').click()`);
+ await wait(`!!document.querySelector('option[value^="approval:"]')`);
+ const approvalTarget=await evaluate(`document.querySelector('option[value^="approval:"]').value`);
+ await field('Resource',approvalTarget,'select');
+ await wait('document.body.innerText.includes("Admin limit 35 minutes")');
+ await screenshot('request-access-form');
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".sg-duration-limit")).color'),'rgb(156, 41, 39)');
+ assert(await evaluate('getComputedStyle(document.querySelector(".sg-request-duration")).backgroundImage.includes("linear-gradient")'));
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".sg-request-duration input")).fontSize'),'16px');
+ await field('Requested minutes','40');
+ assert(await evaluate('document.querySelector(".sg-request-duration input").validity.rangeOverflow'));
+ await field('Requested minutes','4');
+ assert(await evaluate('document.querySelector(".sg-request-duration input").validity.rangeUnderflow'));
+ await field('Requested minutes','35');
+ assert(await evaluate('document.querySelector(".sg-request-duration input").checkValidity()'));
+ await field('Requested minutes','25');
+ await field('Business reason','Review production reporting access','textarea');
+ await button('Submit request');
+ await wait('location.pathname==="/user/requests"&&document.body.innerText.includes("smart_access")');
+ docker(prefix+'(async()=>{const request=await db.smartAccessRequest.findFirst({where:{organizationId:f.organization,userId:f.user}});if(request?.payload.durationMinutes!==25)throw Error("Expected 25 requested minutes");})().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(()=>db.$disconnect());');
+ await screenshot('user-approval-pending');
  await send('Page.navigate',{url:'http://localhost:5173/user/requests'});await wait('document.body.innerText.includes("smart_access")');await evaluate('[...document.querySelectorAll("a")].find(a=>a.textContent.includes("View request")&&a.closest("tr").textContent.includes("smart_access")).click()');await wait('document.body.innerText.includes("Team Lead review")&&document.body.innerText.includes("Administrator review")');await screenshot('user-approval-trail');
- await evaluate('sessionStorage.clear();sessionStorage.setItem("pam_admin_session",'+JSON.stringify(JSON.stringify(lead))+');location.href="/dashboard"');await wait('document.body.innerText.includes("Connections this week")');await button('Team Assets');await wait('!!document.querySelector(".sg-embedded-nav")');await button('Assignments');await wait('document.body.innerText.includes("Review production reporting access")');await button('Approve');await wait('!!document.querySelector("[role=dialog]")');await field('Review note','Team access confirmed','textarea');await button('Confirm');await wait('!document.querySelector("[role=dialog]")');await screenshot('lead-groups');
+ await evaluate('sessionStorage.clear();sessionStorage.setItem("pam_admin_session",'+JSON.stringify(JSON.stringify(lead))+');location.href="/dashboard"');await wait('document.body.innerText.includes("Connections by day")');await button('Team Assets');await wait('!!document.querySelector(".sg-embedded-nav")');await button('Assignments');await wait('document.body.innerText.includes("Review production reporting access")');await button('Approve');await wait('!!document.querySelector("[role=dialog]")');await field('Review note','Team access confirmed','textarea');await button('Confirm');await wait('!document.querySelector("[role=dialog]")');await screenshot('lead-groups');
  await evaluate('sessionStorage.clear();sessionStorage.setItem("pam_admin_session",'+JSON.stringify(JSON.stringify(admin))+');location.href="/smart-groups/assignments"');await wait('document.body.innerText.includes("Review production reporting access")');await button('Approve');await wait('!!document.querySelector("[role=dialog]")');await field('Review note','Administrator access confirmed','textarea');await button('Confirm');await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("approved")');
  await evaluate('sessionStorage.clear();sessionStorage.setItem("pam.user.token",'+JSON.stringify(token)+');location.href="/user/assets"');await wait('document.querySelectorAll(".up-asset-card").length===1&&[...document.querySelectorAll("button")].some(b=>b.textContent.includes("Connect")&&!b.disabled)');await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Connect").click()');await wait('!!document.querySelector(".up-connect-choices")');await evaluate('[...document.querySelectorAll(".up-connect-choices button")].find(b=>b.textContent.startsWith("Web")).click()');await wait('!!document.querySelector(".up-console")');assert(await evaluate('[...document.querySelectorAll("label")].some(l=>l.textContent.startsWith("Business reason")&&l.querySelector("textarea"))'));await screenshot('user-reason-required');
- assert.deepEqual(exceptions,[]);console.log('PASS Smart Group browser QA: manual groups, preview/save, assignments, tenant-admin navigation, history/reload, reachability, user view-only access, both approval stages, Lead scope, connection reason.');console.log('Screenshots: artifacts/smart-groups');
+ await field('Business reason','Validate approved database options','textarea');
+ await wait('document.body.innerText.includes("Choose a database before connecting.")');
+ await field('Database','reporting','select');
+ await wait('Array.from(document.querySelectorAll(".up-console button")).some(button=>button.textContent.trim()==="Connect"&&!button.disabled)');
+ await field('Interface','terminal','select');
+ await field('Database','','select');
+ await wait('document.body.innerText.includes("All assigned (no default database)")&&document.body.innerText.includes("Open Terminal without a default database")');
+ // Keep the approval flow live and simulate only the external terminal session transport.
+ await evaluate(`(() => {
+  const originalFetch = window.fetch.bind(window);
+  const sessionId = '${randomUUID()}';
+  let terminalSession;
+  const response = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), {status, headers:{'Content-Type':'application/json'}}));
+  window.fetch = (input, options = {}) => {
+   const path = new URL(input, location.href).pathname;
+   if (path === '/api/v1/user/sessions' && options.method === 'POST') {
+    const data = JSON.parse(options.body);
+    const expiry = new Date(Date.now() + 600000).toISOString();
+    terminalSession = {id:sessionId,assignmentId:data.assignmentId,accountId:data.accountId,databaseName:'',provider:'mysql',mode:'terminal',status:'active',resumable:true,expiresAt:expiry,deadline:expiry,commandCount:0};
+    return response({session:terminalSession});
+   }
+   if (path === '/api/v1/user/sessions' && terminalSession) return response({sessions:[terminalSession]});
+   if (path === '/api/v1/user/sessions/' + sessionId + '/end' && options.method === 'POST') {
+    terminalSession = {...terminalSession,status:'ended',resumable:false};
+    return response({message:'Session closed.'});
+   }
+   if (path === '/api/v1/user/sessions/' + sessionId + '/query') {
+    const {command} = JSON.parse(options.body);
+    return command === 'SHOW DATABASES;'
+     ? response({columns:['Database'],rows:Array.from({length:30},(_,i)=>['reporting_'+i]),durationMs:5,commandsRemaining:48})
+     : response({message:'Test SQL error'},422);
+   }
+   return originalFetch(input, options);
+  };
+ })()`);
+ await button('Connect');
+ await wait('!!document.querySelector(".user-terminal__log")');
+ await wait('document.querySelector(".up-session-countdown")?.dataset.ending==="false"');
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".up-session-countdown strong")).color'),'rgb(18, 87, 68)');
+ await evaluate('window.testClock=Date.now; Date.now=()=>window.testClock()+6*60000');
+ await wait('document.querySelector(".up-session-countdown")?.dataset.ending==="true"');
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".up-session-countdown strong")).color'),'rgb(156, 41, 39)');
+ await evaluate('Date.now=window.testClock; delete window.testClock');
+ await button('Run command');
+ await wait('document.querySelector(".user-terminal__result")?.innerText.includes("reporting_29")');
+ assert(await evaluate('(()=>{const log=document.querySelector(".user-terminal__log");return log.scrollTop>0&&Math.abs(log.scrollHeight-log.clientHeight-log.scrollTop)<2;})()'));
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".user-terminal__log")).backgroundColor'),'rgb(8, 11, 14)');
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".user-terminal__command")).color'),'rgb(250, 204, 21)');
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".user-terminal__result td")).color'),'rgb(134, 239, 172)');
+ await evaluate('(()=>{const input=document.querySelector(".user-terminal__input");Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,"bad command");input.dispatchEvent(new Event("input",{bubbles:true}));})()');
+ await button('Run command');
+ await wait('document.querySelector(".user-terminal__error")?.innerText.includes("Test SQL error")');
+ assert.equal(await evaluate('getComputedStyle(document.querySelector(".user-terminal__error")).color'),'rgb(252, 165, 165)');
+ await button('Disconnect');
+ await wait('!new URLSearchParams(location.search).has("session")&&!document.querySelector(".user-terminal__log")&&!!document.querySelector(".up-console")');
+ }
+ await evaluate('sessionStorage.clear();sessionStorage.setItem("pam_admin_session",'+JSON.stringify(JSON.stringify(admin))+');location.href="/smart-groups/assignments"');
+ await button('Edit');
+ await wait('location.pathname.endsWith("/edit") && !!document.querySelector(".sg-form-grid")');
+ await send('Page.reload');
+ await wait('location.pathname.endsWith("/edit") && !!document.querySelector(".sg-form-grid")');
+ await wait('Array.from(document.querySelectorAll("select")).some(select=>select.value==='+JSON.stringify(assetGroup)+')');
+ await button('Preview access');
+ await button('Confirm and save');
+ await wait('location.pathname==="/smart-groups/assignments"&&document.body.innerText.includes("Assignment saved.")');
+ await button('Pause');
+ await button('Pause assignment');
+ await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Assignment paused.")');
+ await button('Resume');
+ await button('Resume assignment');
+ await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Assignment resumed.")');
+ await button('Revoke');
+ await wait('!!document.querySelector("[role=dialog]")');
+ await evaluate('[...document.querySelectorAll("[role=dialog] input")].at(-1).click()');
+ await button('Revoke assignment');
+ await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Assignment revoked.")&&document.querySelector("td .rw-badge")?.textContent==="revoked"');
+ docker(prefix+`(async()=>{
+  await db.smartGroup.update({where:{id:${JSON.stringify(userGroup)}},data:{allowLeadManage:true,version:{increment:1}}});
+  await db.smartAssignment.create({data:{organizationId:f.organization,assetGroupId:${JSON.stringify(assetGroup)},targetKind:'user_group',targetGroupId:${JSON.stringify(userGroup)},createdBy:f.tenantAdmin,rules:require('./src/validators/smart-group.validator').rules.parse({})}});
+ })().catch(error=>{console.error(error.message);process.exitCode=1;}).finally(()=>db.$disconnect());`);
+ await evaluate('sessionStorage.clear();sessionStorage.setItem("pam_admin_session",'+JSON.stringify(JSON.stringify(lead))+');location.href="/dashboard"');
+ await button('Team Assets');
+ await button('Assignments');
+ await button('Edit expiry');
+ const expires = new Date(Date.now() + 60 * 60 * 1000);
+ const localExpiry = new Date(expires.getTime() - expires.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+ await field('New expiry',localExpiry);
+ await button('Save expiry');
+ await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Assignment expiry updated.")');
+ await button('Pause');
+ await button('Pause assignment');
+ await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Assignment paused.")');
+ await button('Revoke');
+ await wait('!!document.querySelector("[role=dialog]")');
+ await evaluate('[...document.querySelectorAll("[role=dialog] input")].at(-1).click()');
+ await button('Revoke assignment');
+ await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Assignment revoked.")&&Array.from(document.querySelectorAll("td .rw-badge")).filter(badge=>badge.textContent==="revoked").length===2');
+ await evaluate('sessionStorage.clear();sessionStorage.setItem("pam_admin_session",'+JSON.stringify(JSON.stringify(admin))+');location.href="/smart-groups/assignments/new?scope=account"');
+ await wait('!!document.querySelector(".sg-form-grid")');
+ await field('Vault account','database:'+fixture.accounts[1],'select');
+ await field('Access level','connect','select');
+ await wait('document.body.innerText.includes("has no saved, assignable database name")');
+ await field('Vault account','database:'+fixture.accounts[0],'select');
+ await field('Access level','connect','select');
+ await button('All listed');
+ await wait('[...document.querySelectorAll("input")].some(input=>input.value==="reporting")');
+ await field('Assign to','team','select');
+ await field('Target',fixture.team,'select');
+ await button('Preview access');
+ await wait('!!document.querySelector(".sg-preview")');
+ await button('Confirm and save');
+ await wait('location.pathname==="/smart-groups/assignments"&&document.body.innerText.includes("Platform engineering")&&document.body.innerText.includes("database account")');
+ await button('Edit');
+ await wait('!!document.querySelector(".sg-form-grid")');
+ assert(await evaluate('[...document.querySelectorAll("select")].some(select=>select.value==='+JSON.stringify('database:'+fixture.accounts[0])+')'));
+ await field('End (local time)',localExpiry);
+ await button('Preview access');
+ await button('Confirm and save');
+ await wait('location.pathname==="/smart-groups/assignments"&&document.body.innerText.includes("Assignment saved.")');
+ await button('Pause');
+ await button('Pause assignment');
+ await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Assignment paused.")');
+ await button('Resume');
+ await button('Resume assignment');
+ await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Assignment resumed.")');
+ await button('Revoke');
+ await wait('!!document.querySelector("[role=dialog]")');
+ await evaluate('[...document.querySelectorAll("[role=dialog] input")].at(-1).click()');
+ await button('Revoke assignment');
+ await wait('!document.querySelector("[role=dialog]")&&document.body.innerText.includes("Assignment revoked.")');
+ await send('Page.navigate',{url:'http://localhost:5173/dashboard'});
+ await wait('document.querySelector("[aria-label=\\"Refresh command activity\\"]")?.disabled===false');
+ await evaluate(`(() => {
+  const originalFetch=window.fetch.bind(window);
+  window.fetch=(input,options)=>{
+   if(new URL(input,location.href).pathname==='/api/v1/admin/connections/commands'){
+    const rows=Array.from({length:12},(_,i)=>({id:String(i),actor:'Operator '+i,asset:'Database '+i,command:'SELECT',provider:'MySQL',status:'Succeeded',occurredAt:new Date().toISOString()}));
+    return Promise.resolve(new Response(JSON.stringify({rows}),{headers:{'Content-Type':'application/json'}}));
+   }
+   return originalFetch(input,options);
+  };
+  document.querySelector('[aria-label="Refresh command activity"]').click();
+ })()`);
+ await wait('document.querySelector("[aria-label=\\"Command activity\\"] tbody")?.rows.length===5');
+ await evaluate(`(() => {
+  const size=document.querySelector('[aria-label="Database commands rows per page"]');
+  size.value='10';
+  size.dispatchEvent(new Event('change',{bubbles:true}));
+ })()`);
+ await wait('document.querySelector("[aria-label=\\"Command activity\\"] tbody")?.rows.length===10');
+ await evaluate('document.querySelector("[aria-label=\\"Next Database commands page\\"]").click()');
+ await wait('document.querySelector("[aria-label=\\"Command activity\\"] tbody")?.rows.length===2');
+ await page('/smart-groups/assignments');
+ await wait('document.querySelector(".sg-assignment-list table tbody")?.rows.length===3');
+ await wait('document.querySelector("[aria-label=\\"Refresh Smart Groups\\"]")?.disabled===false');
+ await evaluate(`(() => {
+  const originalFetch=window.fetch.bind(window);
+  window.fetch=async(input,options)=>{
+   const result=await originalFetch(input,options);
+   if(new URL(input,location.href).pathname!=='/api/v1/admin/smart-groups'||!result.ok)return result;
+   const body=await result.json();
+   const assignment=body.assignments.find(row=>row.accountId);
+   body.assignments=Array.from({length:12},(_,index)=>({...assignment,id:crypto.randomUUID(),accountName:'Pagination account '+index}));
+   return new Response(JSON.stringify(body),{headers:{'Content-Type':'application/json'}});
+  };
+  document.querySelector('[aria-label="Refresh Smart Groups"]').click();
+ })()`);
+ await wait('document.querySelector(".sg-assignment-list table tbody")?.rows.length===5');
+ await evaluate(`(() => {
+  const size=document.querySelector('[aria-label="Access assignments rows per page"]');
+  size.value='10';
+  size.dispatchEvent(new Event('change',{bubbles:true}));
+ })()`);
+ await wait('document.querySelector(".sg-assignment-list table tbody")?.rows.length===10');
+ await evaluate('document.querySelector("[aria-label=\\"Next Access assignments page\\"]").click()');
+ await wait('document.querySelector(".sg-assignment-list table tbody")?.rows.length===2');
+ await evaluate(`(() => {
+  const scope=document.querySelector('[aria-label="Assignment scope filter"]');
+  scope.value='group';
+  scope.dispatchEvent(new Event('change',{bubbles:true}));
+ })()`);
+ await wait('document.body.innerText.includes("No assignments match these filters")');
+ await button('Clear filters');
+ await wait('document.querySelector(".sg-assignment-list table tbody")?.rows.length===10');
+ assert.deepEqual(exceptions,[]);console.log('PASS Smart Group browser QA, terminal UI, and dashboard pagination.');console.log('Screenshots: artifacts/smart-groups');
  }finally{try{if(socket?.readyState===1){await evaluate('sessionStorage.clear()');await send('Browser.close');}}catch{}socket?.close();cleanup();console.log('Temporary Smart Group browser fixtures removed.');}
 })().catch(e=>{console.error(e.stack);process.exitCode=1;});

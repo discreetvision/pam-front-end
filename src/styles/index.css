@@ -347,7 +347,7 @@
   :root { --app-canvas:#fffff0; --app-ink:#18181b; --app-subtle:#e4e4e7; --app-border:#d4d4d8; color-scheme:light; }
   html,body,#root { background:#fffff0 !important; color:#18181b !important; }
   #root,#root * { color:#18181b !important; }
-  #root :is(main,section,article,header,aside,nav,footer,dialog,fieldset,table,thead,tbody,tr,th,td,input,select,textarea,pre,[role="dialog"],[role="alertdialog"],[class*="bg-"],[class*="card"],[class*="panel"],[class*="toolbar"],[class*="workspace"],[class*="terminal"],[class*="sidebar"],[class*="surface"],.pam-overview,.po-hero,.po-switch,.connection-header,.connection-account-identity,.connection-assigned-destination,.connection-protocol-grid > button,.connection-session-summary > div,.auth-grid):not(.fixed.inset-0) {
+  #root :is(main,section,article,header,aside,nav,footer,dialog,fieldset,table,thead,tbody,tr,th,td,input,select,textarea,pre,[role="dialog"],[role="alertdialog"],[class*="bg-"],[class*="card"],[class*="panel"],[class*="toolbar"],[class*="workspace"],[class*="terminal"],[class*="sidebar"],[class*="surface"],.pam-overview,.po-hero,.po-switch,.connection-header,.connection-account-identity,.connection-assigned-destination,.connection-protocol-grid > button,.connection-session-summary > div,.auth-grid):not(.fixed.inset-0):not(:where(.user-terminal, .user-terminal *, .user-terminal__input)) {
     background-color:#fffff0 !important;
     background-image:none !important;
   }
@@ -393,6 +393,15 @@
   #root :is(.login-role-tabs a[aria-current="page"],.pam-topbar nav button[aria-current="page"],.pam-sidebar nav button[aria-current="page"],.connection-nav a[aria-current="page"],button.users-tab[aria-selected="true"],button.db-console-tab.is-active,.connection-toolbar > div > button.selected,.po-switch button[aria-pressed="true"],button[role="tab"][aria-selected="true"]) {
     box-shadow:0 5px 14px #18181b1a,0 2px 4px #18181b0d !important;
     border-color:#18181b !important;
+  }
+  #root :is(.rw-sidebar nav :is(a, button), .pam-topbar nav button, .sg-embedded-tabs button):hover:not(:disabled) {
+    background: #eff4e9 !important;
+  }
+  #root :is(.rw-sidebar nav :is(a, button)[aria-current="page"], .pam-topbar nav button[aria-current="page"], .sg-embedded-tabs button[aria-pressed="true"]) {
+    background: #e3efea !important;
+    border-color: #9dbbb5 !important;
+    box-shadow: inset 3px 0 #155968, 0 3px 8px #173b3a12 !important;
+    color: #155968 !important;
   }
   @media(prefers-reduced-motion:reduce) {
     #root :is(nav button,.connection-nav a,button.users-tab,button.db-console-tab,.connection-toolbar > div > button,.po-switch button,button[role="tab"]) { transition:none; }

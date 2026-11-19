@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { pagePath, userPaths, accountPaths } from "./routes.mjs";
 import { useBrowserRoute, navigateBrowser } from "./useBrowserRoute";
 import { appConfig } from "../../config/appConfig";
+import SolutionFooter from "../../components/SolutionFooter";
 import { adminAuthApi } from "../auth/adminAuthApi";
 import AccountBulkImport from "./AccountBulkImport";
 import DirectoryIntegration from "./DirectoryIntegration";
@@ -529,21 +530,21 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
         </div>
       </aside>
 
-      <main className="min-h-screen pt-16 md:pl-64">
-        <section className="mx-auto max-w-[1600px] p-4 sm:p-7 xl:p-9">
+      <main className="flex min-h-screen flex-col pt-16 md:pl-64">
+        <section className="mx-auto w-full max-w-[1600px] flex flex-1 flex-col p-4 sm:p-7 xl:p-9">
           <select aria-label="Choose dashboard section" value={activeTop === "Dashboard" ? activePage : activeTop} onChange={(event) => { const page = event.target.value; navigateTo(topPageMap[page] || page, topNavigation.includes(page) ? page : "Dashboard"); }} className="mb-5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm md:hidden">
             {[...topNavigation.filter((item) => item !== "Bulk import" || isSuperAdmin), ...dashboardNavigation.filter((page) => page !== "Dashboard"),...(!isSuperAdmin?["Teams"]:[])].map((page) => <option key={page} value={page}>{page}</option>)}
           </select>
-          <div className={(activePage === "Dashboard" && !isSuperAdmin ? "pam-dashboard " : "") + "pam-content-panel min-h-[calc(100vh-7rem)] rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8"}>
+          <div className={(activePage === "Dashboard" && !isSuperAdmin ? "pam-dashboard " : "") + "pam-content-panel flex-1 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8"}>
             {!["Dashboard", "PAM", "Privileged accounts", "Users & groups", "Smart Group", "Integrations", "MongoDB console", "MySQL console"].includes(activePage) && <div className="flex items-center gap-3 border-b border-slate-100 pb-5"><div className="grid size-11 place-items-center rounded-xl bg-teal-50 text-[#155968]"><Settings size={21} /></div><div><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{activePage}</h1></div></div>}
             {activePage === "Dashboard" ? <>
               {isSuperAdmin ? <>
                 <h1 className="text-3xl tracking-tight">Platform dashboard</h1>
-                <p className="mt-2 text-sm text-slate-500">Platform activity and administrator security.</p>
+                
                 {platformReport && <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Organizations", platformReport.organizations], ["Administrators", platformReport.total], ["Active", platformReport.active], ["MFA enabled", platformReport.mfaEnabled]].map(([label, value]) => <article key={label} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold text-slate-900">{value ?? 0}</p></article>)}</div>}
                 <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><button onClick={() => { setActivePage("Admin onboarding"); loadAdmins(); }} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><Users className="text-blue-700" size={19} /><p className="mt-3 text-sm font-semibold">Onboard admin</p></button><button onClick={() => navigateTo("Bulk admin import", "Bulk import")} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><Copy className="text-blue-700" size={19} /><p className="mt-3 text-sm font-semibold">Import admins</p></button><button onClick={() => { setActivePage("Admin audit"); loadPlatformAudit(); }} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><ClipboardList className="text-blue-700" size={19} /><p className="mt-3 text-sm font-semibold">Review audit</p></button><button onClick={() => { setActivePage("Reports"); loadPlatformReport(); }} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><BarChart3 className="text-blue-700" size={19} /><p className="mt-3 text-sm font-semibold">Open report</p></button></div>
               </> : <>
-                <header className="dashboard-hero"><div><p className="dashboard-eyebrow">PRIVILEGED ACCESS MANAGEMENT</p><h1>Workspace overview</h1><p className="dashboard-subtitle">Your people. Your accounts. One clear view.</p></div><div className="dashboard-shortcuts"><button onClick={() => navigateTo("Users & groups", "Users")}><Users size={16}/> Users <ChevronRight size={14}/></button><button onClick={() => openAccountInventory("All accounts")}><Boxes size={16}/> Accounts <ChevronRight size={14}/></button><button onClick={() => navigateTo("Users & groups", "Users", "Login monitoring")}><Activity size={16}/> Login activity <ChevronRight size={14}/></button></div></header>
+                <header className="dashboard-hero"><div><h1>Workspace overview</h1></div><div className="dashboard-shortcuts"><button onClick={() => navigateTo("PAM")}><ShieldCheck size={16}/> PAM analytics <ChevronRight size={14}/></button><button onClick={() => navigateTo("Users & groups", "Users")}><Users size={16}/> Users <ChevronRight size={14}/></button><button onClick={() => openAccountInventory("All accounts")}><Boxes size={16}/> Accounts <ChevronRight size={14}/></button><button onClick={() => navigateTo("Users & groups", "Users", "Login monitoring")}><Activity size={16}/> Login activity <ChevronRight size={14}/></button></div></header>
                 <UserDashboard accessToken={accessToken} onOpenUsers={() => navigateTo("Users & groups", "Users")} onOpenLogins={() => navigateTo("Users & groups", "Users", "Login monitoring")}/>
                 <AssetActivity accessToken={accessToken}/>
                 <CommandActivity accessToken={accessToken}/>
@@ -678,8 +679,8 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
               <div className="mt-7 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-500">No data available.</div>
             </>}
           </div>
-          <footer className="mt-6 text-xs text-slate-400">{appConfig.name} Â· Development</footer>
         </section>
+        <SolutionFooter />
       </main>
     </div>
   );

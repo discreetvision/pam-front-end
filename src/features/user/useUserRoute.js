@@ -18,7 +18,7 @@ export default function useUserRoute({ canonicalize = true, updateTitle = true }
   useEffect(() => {
     if (!updateTitle) return;
     const previous = document.title;
-    document.title = `${route.found ? route.tab : 'Page not found'} | KubernesisPam`;
+    document.title = `${route.found ? route.tab : 'Page not found'} | KSPLPAM`;
     return () => { document.title = previous; };
   }, [route.tab, route.found, updateTitle]);
   return route;
