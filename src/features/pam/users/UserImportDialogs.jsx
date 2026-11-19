@@ -12,7 +12,7 @@ const fields = [
   ['department', false, 'Up to 120 characters.'], ['location', false, 'Up to 180 characters.'],
   ['job_title', false, 'Up to 120 characters.'], ['employee_id', false, 'Up to 80 characters. Use text cells to keep leading zeros.'],
   ['time_zone', false, 'Valid time zone, e.g. Asia/Kolkata. Defaults to UTC.'],
-  ['role', false, 'user, auditor, account_manager, admin or super_admin. Defaults to user. Display labels are also accepted.'],
+  ['role', false, 'Admin, Team Lead or User. Values: admin, Lead, user. Defaults to User.'],
   ['notes', false, 'Up to 2,000 characters.'],
 ];
 const columnNames = { email: 'personal_email', displayName: 'display_name', firstName: 'first_name', lastName: 'last_name', companyEmail: 'company_email', jobTitle: 'job_title', employeeId: 'employee_id', timeZone: 'time_zone' };
@@ -34,7 +34,7 @@ export function FieldGuide({ onClose }) {
 }
 function issues(row) {
   if (row.duplicate) return [{ field: 'Identity', message: 'Username, personal email or company email is repeated in the file or already exists. This row will be skipped.' }];
-  if (row.fieldErrors?.length) return row.fieldErrors.map(issue => ({ field: columnNames[issue.field] || issue.field, message: issue.field === 'role' ? 'Choose User, Auditor, Account Manager, Administrator or Super Administrator. Use account_manager for Account Manager; manager is not accepted.' : issue.message }));
+  if (row.fieldErrors?.length) return row.fieldErrors.map(issue => ({ field: columnNames[issue.field] || issue.field, message: issue.field === 'role' ? 'Choose Admin, Team Lead or User. Values: admin, Lead, user.' : issue.message }));
   return row.errors.map(message => ({ field: 'Row', message }));
 }
 export function RowIssues({ row, onClose }) {

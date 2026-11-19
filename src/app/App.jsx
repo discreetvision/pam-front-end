@@ -1,18 +1,21 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import PamApp from "../features/pam/PamApp";
 import { AdminAuthPage } from "../features/auth/AdminAuthPage";
 import { clearStoredSession, readStoredSession, writeStoredSession } from "../features/auth/authStorage";
 import { adminAuthApi } from "../features/auth/adminAuthApi";
 import { AdminInvitationPage } from "../features/auth/AdminInvitationPage";
+const TeamLeadWorkspace = lazy(() => import('../features/workspace/TeamLeadWorkspace'));
+import UserPortal from '../features/user/UserPortal';
 
 export default function App() {
   const [session, setSession] = useState(() => readStoredSession());
   const [profile, setProfile] = useState(null);
   const invitationRoute = window.location.pathname === "/admin/invitation";
+  const userRoute = window.location.pathname === '/user' || window.location.pathname.startsWith('/user/');
   const invitationToken = new URLSearchParams(window.location.search).get("token") || "";
 
   useEffect(() => {
-    if (!session?.token) {
+    if (userRoute || !session?.token) {
       setProfile(null);
       return;
     }
@@ -36,7 +39,7 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, [session?.token]);
+  }, [session?.token, userRoute]);
 
   const handleAuthenticated = (nextSession) => {
     const safeSession = {
@@ -56,11 +59,14 @@ export default function App() {
     setProfile(null);
   };
 
+  if (userRoute) return <UserPortal/>;
   if (invitationRoute) return <AdminInvitationPage token={invitationToken}/>;
 
   if (!session?.token) {
     return <AdminAuthPage onAuthenticated={handleAuthenticated} />;
   }
+
+  if ((profile || session.admin)?.role === 'Lead') return <Suspense fallback={<p role="status" className="p-8">Loading team workspace...</p>}><TeamLeadWorkspace token={session.token} profile={profile || session.admin} onLogout={handleLogout}/></Suspense>;
 
   return <PamApp onSignOut={handleLogout} adminProfile={profile || session.admin} accessToken={session.token} />;
 }

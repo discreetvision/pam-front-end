@@ -3,7 +3,7 @@ export const userPaths = { 'All users': '/users', 'Add manually': '/users/new', 
 export const accountPaths = { 'Discover accounts': '/accounts', 'Add manually': '/accounts/new', 'Import from files': '/accounts/files', 'Import from directory': '/accounts/directory' };
 const pages = [
   ['Dashboard', '/dashboard', 'Dashboard'], ['Privileged accounts', '/accounts', 'Account'],
-  ['Users & groups', '/users', 'Users'], ['Integrations', '/connections', 'Connections'],
+  ['Users & groups', '/users', 'Users'], ['Smart Group', '/smart-groups/assets', 'Smart Group'], ['Teams', '/teams', 'Dashboard'], ['Integrations', '/connections', 'Connections'],
   ['Organizations', '/vendors', 'Vendors'], ['Audit logs', '/audit', 'Audit'],
   ['Active sessions', '/sessions', 'Sessions'], ['Reports', '/reports', 'Report'],
   ['Admin onboarding', '/admins', 'Admins'], ['Bulk admin import', '/admins/import', 'Bulk import'],
@@ -17,11 +17,12 @@ export function pagePath(page) { return pages.find(row => row[0] === page)?.[1] 
 export function resolveRoute(pathname) {
   let path = pathname.replace(/\/+$/, '') || '/';
   if (path === "/connections/groups") path = "/connections/assets";
+  const smartRoute = path.match(/^\/smart-groups(?:\/(assets|users|assignments))?(?:\/(new|[a-f0-9-]{36}))?(?:\/(edit))?$/i);
   const connectionView = Object.keys(connectionPaths).find(key => connectionPaths[key] === path);
   const mongoRoute = path.match(/^\/connections\/mongodb\/([a-f0-9-]{36})$/i);
   const mysqlRoute = path.match(/^\/connections\/mysql\/([a-f0-9-]{36})$/i);
   const userTab = Object.keys(userPaths).find(key => userPaths[key] === path);
   const accountTab = Object.keys(accountPaths).find(key => accountPaths[key] === path);
-  const match = mongoRoute ? ['MongoDB console', path, 'Connections'] : mysqlRoute ? ['MySQL console', path, 'Connections'] : connectionView ? ['Integrations', path, 'Connections'] : userTab ? ['Users & groups', path, 'Users'] : accountTab ? ['Privileged accounts', path, 'Account'] : pages.find(row => row[1] === path);
-  return { consoleSessionId: mongoRoute?.[1] || mysqlRoute?.[1], connectionView: connectionView || 'connections', page: match?.[0] || 'Dashboard', top: match?.[2] || 'Dashboard', userTab: userTab || 'All users', accountTab: accountTab || 'Discover accounts', found: Boolean(match) || path === '/' };
+  const match = smartRoute ? ['Smart Group', path, 'Smart Group'] : mongoRoute ? ['MongoDB console', path, 'Connections'] : mysqlRoute ? ['MySQL console', path, 'Connections'] : connectionView ? ['Integrations', path, 'Connections'] : userTab ? ['Users & groups', path, 'Users'] : accountTab ? ['Privileged accounts', path, 'Account'] : pages.find(row => row[1] === path);
+  return { smartView: smartRoute?.[1] || 'assets', smartId: smartRoute?.[2] !== 'new' ? smartRoute?.[2] : null, smartAction: smartRoute?.[3] || (smartRoute?.[2] === 'new' ? 'new' : null), consoleSessionId: mongoRoute?.[1] || mysqlRoute?.[1], connectionView: connectionView || 'connections', page: match?.[0] || 'Dashboard', top: match?.[2] || 'Dashboard', userTab: userTab || 'All users', accountTab: accountTab || 'Discover accounts', found: Boolean(match) || path === '/' };
 }

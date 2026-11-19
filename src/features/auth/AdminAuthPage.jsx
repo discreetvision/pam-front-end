@@ -2,9 +2,13 @@ import { useState } from "react";
 import { ArrowLeft, CheckCircle2, Copy, Eye, EyeOff, KeyRound, LockKeyhole, QrCode, ShieldCheck, Smartphone } from "lucide-react";
 import { adminAuthApi } from "./adminAuthApi";
 
+import LoginRoleTabs from "./LoginRoleTabs";
+
 const initial = { email: "", password: "", name: "" };
 
 export function AdminAuthPage({ onAuthenticated }) {
+  const requestedRole = new URLSearchParams(window.location.search).get('role');
+  const role = ['super_admin', 'admin', 'Lead'].includes(requestedRole) ? requestedRole : 'admin';
   const [view, setView] = useState("login");
   const [credentials, setCredentials] = useState(initial);
   const [showPassword, setShowPassword] = useState(false);
@@ -39,7 +43,7 @@ export function AdminAuthPage({ onAuthenticated }) {
   async function handleLogin(event) {
     event.preventDefault(); feedback(); setBusy(true);
     try {
-      const result = await adminAuthApi.login({ email: credentials.email, password: credentials.password });
+      const result = await adminAuthApi.login({ email: credentials.email, password: credentials.password, role });
       if (result.enrollmentRequired && result.enrollmentToken) {
         setEnrollmentToken(result.enrollmentToken);
         setView("chooseMfa");
@@ -96,35 +100,38 @@ export function AdminAuthPage({ onAuthenticated }) {
     setEnrollment(null); setEnrollmentToken(""); setView("login");
   }
 
-  const title = view === "setup" ? "Create the PAM owner" : view === "chooseMfa" ? "Choose your 2FA method" : view === "verify" ? "Verify your Two-Factor Authentication" : view === "enroll" ? "Secure Your Account" : view === "recovery" ? "Save your recovery codes" : "Welcome ";
+  const title = view === "setup" ? "Create the PAM owner" : view === "chooseMfa" ? "Choose your 2FA method" : view === "verify" ? "Verify your Two-Factor Authentication" : view === "enroll" ? "Secure Your Account" : view === "recovery" ? "Save your recovery codes" : "Welcome back";
 
   return (
-    <main className="auth-page min-h-screen bg-[#07181f] text-slate-900">
+    <main className="auth-page min-h-screen bg-[var(--app-canvas)] text-slate-900">
       <div className="auth-grid mx-auto grid min-h-screen max-w-[1400px] lg:grid-cols-[1.1fr_.9fr]">
         <section className="hidden flex-col justify-between px-12 py-12 lg:flex xl:px-20">
-          <a className="flex items-center gap-3 text-lg font-semibold tracking-tight text-white" href="#/"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#123b37] font-bold text-[#55dbbc]">P</span>Uclik<span className="-ml-3 text-[#4ce0bd]">PAM</span></a>
+          <a className="flex items-center gap-3 text-lg font-semibold tracking-tight text-[var(--app-ink)]" href="#/"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--app-canvas)] font-bold text-[var(--app-ink)]">P</span>KubernesisPam</a>
           <div className="max-w-xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-2 text-xs font-bold tracking-widest text-emerald-200"><ShieldCheck size={15}/> PRIVILEGED ACCESS MANAGEMENT</div>
-            <h1 className="text-5xl font-semibold leading-tight tracking-tight text-white xl:text-6xl">Every privileged action, protected.</h1>
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--app-border)] bg-[var(--app-canvas)] px-3 py-2 text-xs font-bold tracking-widest text-[var(--app-ink)]"><ShieldCheck size={15}/> PRIVILEGED ACCESS MANAGEMENT</div>
+            <h1 className="text-5xl font-semibold leading-tight tracking-tight text-[var(--app-ink)] xl:text-6xl">Every privileged action, protected.</h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Secure administrator access with a required authenticator check at every sign-in.</p>
-            <div className="mt-9 grid grid-cols-3 gap-3">{[["MFA", "Authenticator access"], ["RBAC", "Role-based views"], ["Audit", "Sign-in tracking"]].map(([a, b]) => <div key={a} className="rounded-2xl border border-white/10 bg-white/[.04] p-4"><p className="font-semibold text-white">{a}</p><p className="mt-1 text-xs text-slate-500">{b}</p></div>)}</div>
+            <div className="mt-9 grid grid-cols-3 gap-3">{[["MFA", "Authenticator access"], ["RBAC", "Role-based views"], ["Audit", "Sign-in tracking"]].map(([a, b]) => <div key={a} className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-canvas)] p-4"><p className="font-semibold text-[var(--app-ink)]">{a}</p><p className="mt-1 text-xs text-slate-500">{b}</p></div>)}</div>
           </div>
-          <p className="text-xs text-slate-600">© 2026 UclikPAM · Secure administrator access</p>
+          <p className="text-xs text-slate-600">© 2026 KubernesisPam · Secure administrator access</p>
         </section>
 
         <section className="flex min-h-screen items-center justify-center p-4 sm:p-8">
-          <div className="w-full max-w-[470px] rounded-3xl border border-white/60 bg-white p-6 shadow-[0_30px_90px_rgba(0,0,0,.35)] sm:p-9">
-            <div className="mb-7 flex items-center gap-2 text-sm font-semibold text-[#102b34] lg:hidden"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[#123b37] font-bold text-[#55dbbc]">P</span>UclikPAM</div>
+          <div className="w-full max-w-[520px] rounded-3xl border border-[var(--app-border)] bg-white p-6 shadow-[0_12px_40px_rgba(24,24,27,.08)] sm:p-9">
+            <div className="mb-7 flex items-center gap-2 text-sm font-semibold text-[var(--app-ink)] lg:hidden"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--app-canvas)] font-bold text-[var(--app-ink)]">P</span>KubernesisPam</div>
+
             {["setup", "chooseMfa", "enroll"].includes(view) && <button type="button" onClick={() => { if (view === "enroll") leaveEnrollment(); else { feedback(); setView("login"); } }} className="mb-6 flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-800"><ArrowLeft size={16}/>Back to sign in</button>}
-            <p className="text-xs font-bold tracking-[.40em] text-[#0ba687]">{view === "setup" ? "FIRST-TIME SETUP" : view === "enroll" ? "REQUIRED SECURITY SETUP" : view === "recovery" ? "ONE-TIME DISPLAY" : view === "verify" ? "MULTI-FACTOR AUTHENTICATION" : "SECURE SIGN IN"}</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#102b34]">{title}</h2>
-            <p className={`${view === "verify" ? "mt-5" : "mt-2"} text-sm leading-6 text-slate-500`}>{view === "setup" ? "Create the first super administrator. Bootstrap is available only while no administrator exists." : view === "chooseMfa" ? "Choose Microsoft Authenticator, Google Authenticator, or email OTP for this account." : view === "enroll" ? enrollment?.method === "email" ? `A setup code was sent to ${credentials.email}.` : "Connect an authenticator app to finish setting up this account." : view === "recovery" ? "These codes are shown once. Store them somewhere secure; each code can be used one time." : view === "verify" ? method === "email" ? `Enter the sign-in code sent to ${credentials.email}.` : method === "microsoft_authenticator" ? "Open Authenticator App and Enter its current six-digit code." : "Open Google Authenticator and enter its current six-digit code." : "Sign in with the account created by your PAM owner."}</p>
+            <p className="text-xs font-bold tracking-[.40em] text-[var(--app-ink)]">{view === "setup" ? "FIRST-TIME SETUP" : view === "enroll" ? "REQUIRED SECURITY SETUP" : view === "recovery" ? "ONE-TIME DISPLAY" : view === "verify" ? "MULTI-FACTOR AUTHENTICATION" : "SECURE SIGN IN"}</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--app-ink)]">{title}</h2>
+            <p className={`${view === "verify" ? "mt-5" : "mt-2"} text-sm leading-6 text-slate-500`}>{view === "setup" ? "Create the first super administrator. Bootstrap is available only while no administrator exists." : view === "chooseMfa" ? "Choose Microsoft Authenticator, Google Authenticator, or email OTP for this account." : view === "enroll" ? enrollment?.method === "email" ? `A setup code was sent to ${credentials.email}.` : "Connect an authenticator app to finish setting up this account." : view === "recovery" ? "These codes are shown once. Store them somewhere secure; each code can be used one time." : view === "verify" ? method === "email" ? `Enter the sign-in code sent to ${credentials.email}.` : method === "microsoft_authenticator" ? "Open Authenticator App and Enter its current six-digit code." : "Open Google Authenticator and enter its current six-digit code." : "Enter your email and password to continue."}</p>
+
+            {view === "login" && <LoginRoleTabs role={role} disabled={busy}/>}
 
             {view === "login" && <form className="mt-7 space-y-4" onSubmit={handleLogin}>
               <label className="block text-sm font-medium text-slate-700">Email<input required autoComplete="username" type="email" value={credentials.email} onChange={update("email")} className="auth-input mt-2" placeholder="Enter your work email"/></label>
               <label className="block text-sm font-medium text-slate-700">Password<span className="relative mt-2 block"><input required autoComplete="current-password" type={showPassword ? "text" : "password"} value={credentials.password} onChange={update("password")} className="auth-input pr-12" placeholder="Enter your password"/><button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" aria-label="Toggle password visibility">{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span></label>
               <button disabled={busy} className="auth-primary">{busy ? "Checking credentials…" : <><LockKeyhole size={17}/> Continue securely</>}</button>
-              <button type="button" onClick={() => { feedback(); setView("setup"); }} className="w-full py-2 text-sm font-medium text-[#0b9079] hover:text-[#076b5a]">First-time PAM owner setup</button>
+              <button type="button" onClick={() => { feedback(); setView("setup"); }} className="w-full py-2 text-sm font-medium text-[var(--app-ink)] hover:text-[var(--app-ink)]">First-time PAM owner setup</button>
             </form>}
 
             {view === "setup" && <form className="mt-7 space-y-4" onSubmit={handleBootstrap}>

@@ -42,7 +42,7 @@ async function uploadAccountImport(token, file) {
 }
 
 export const adminAuthApi = {
-  login: ({ email, password }) => post(`${ADMIN_AUTH_PATH}/login`, { email, password }),
+  login: ({ email, password, role }) => post(role === 'Lead' ? '/api/v1/user/auth/team-lead/login' : `${ADMIN_AUTH_PATH}/login`, { email, password, role }),
   verifyMfa: ({ challengeId, method, code }) => post(`${ADMIN_AUTH_PATH}/mfa/verify`, { challengeId, method, code }),
   sendLoginEmailCode: (challengeId) => post(`${ADMIN_AUTH_PATH}/mfa/email/send`, { challengeId }),
   bootstrap: ({ email, password, displayName }) => post(`${ADMIN_AUTH_PATH}/bootstrap`, { email, password, displayName }),

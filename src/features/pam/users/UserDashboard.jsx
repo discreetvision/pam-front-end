@@ -5,7 +5,7 @@ import UserOverviewCharts from './UserOverviewCharts';
 import { Status } from './UserImportPreview';
 import './users.css';
 
-const roles = { user: 'User', auditor: 'Auditor', account_manager: 'Account Manager', admin: 'Administrator', super_admin: 'Super Administrator', Lead: 'Lead' };
+import { roleLabels as roles } from '../../../config/roles';
 const time = value => new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 function device(agent = '') {
   return /Windows/i.test(agent) ? 'Windows' : /Android/i.test(agent) ? 'Android' : /iPhone|iPad/i.test(agent) ? 'iOS' : /Macintosh/i.test(agent) ? 'macOS' : /Linux/i.test(agent) ? 'Linux' : 'Unknown';

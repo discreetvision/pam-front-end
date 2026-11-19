@@ -1,0 +1,140 @@
+/* Shared product language, based on the company ITAM reference.
+   Layout remains unlayered; palette exceptions stay with ivoryOverrides. */
+:root {
+  --product-font: 'Inter', Arial, ui-sans-serif, system-ui, sans-serif;
+  --product-radius: 8px;
+  --product-shadow-card: 0 14px 30px -22px rgb(24 24 27 / 38%), 0 2px 5px rgb(24 24 27 / 3%);
+  --product-shadow-tab: 0 2px 4px rgb(24 24 27 / 5%), 0 1px 2px rgb(24 24 27 / 4%);
+  --product-shadow-selected: 0 5px 10px -4px rgb(24 24 27 / 14%), 0 9px 15px -12px rgb(133 37 24 / 35%);
+  --product-shadow-action: 0 3px 5px rgb(24 24 27 / 5%), 0 12px 15px -9px rgb(143 36 22 / 45%);
+}
+
+@layer ivoryOverrides {
+  #root :is(.pam-workspace, .rw-shell, .auth-page) {
+    font-family: var(--product-font) !important;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  #root :is(.pam-workspace, .rw-shell, .auth-page) :is(button, input, select, textarea) {
+    font-family: inherit;
+  }
+
+  #root :is(.pam-workspace, .rw-shell, .auth-page) :is(h1, h2, h3) {
+    letter-spacing: -.035em !important;
+    text-wrap: balance;
+  }
+  #root :is(.pam-workspace, .rw-shell, .auth-page) h1 {
+    font-weight: 800 !important;
+    line-height: 1.2 !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(h2, h3) {
+    font-weight: 700 !important;
+    line-height: 1.35 !important;
+  }
+  #root .auth-page h2 { font-weight: 800 !important; }
+
+  #root :is(.rw-page-head h1, .connection-header h1, .dashboard-hero h1, .po-hero h1) {
+    font-size: clamp(26px, 2.3vw, 34px) !important;
+  }
+  #root .auth-page h1 { font-size: clamp(36px, 4vw, 56px) !important; }
+  #root :is(.up-welcome h2, .dashboard-hero h2) {
+    font-size: clamp(23px, 2.2vw, 31px) !important;
+    font-weight: 800 !important;
+  }
+  #root :is(.rw-panel-head h2, .connection-section h2) {
+    font-size: 14px !important;
+    letter-spacing: -.02em !important;
+  }
+  #root :is(.up-asset-card h2, .connection-card h3, .rw-asset-card h3) {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    letter-spacing: -.03em !important;
+  }
+  #root :is(.rw-stat strong, .connection-stat strong, .dashboard-stat-value, .po-metric strong) {
+    font-weight: 700 !important;
+    letter-spacing: -.045em !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Compact, spaced labels echo the reference without enlarging the app chrome. */
+  #root :is(.pam-topbar nav button, .login-role-tabs a, button.users-tab, button.db-console-tab, .connection-toolbar > div > button, .po-switch button, button[role="tab"]) {
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+    font-weight: 600 !important;
+    letter-spacing: .055em !important;
+    text-transform: uppercase;
+  }
+  #root :is(.pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button) {
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    letter-spacing: .005em !important;
+  }
+  #root :is(.rw-role, .rw-eyebrow, .up-kicker, .connection-kicker, .dashboard-eyebrow) {
+    font-size: 9px !important;
+    font-weight: 600 !important;
+    letter-spacing: .13em !important;
+  }
+
+  /* One tab treatment across administrator, platform, lead and user navigation. */
+  #root :is(.pam-topbar nav button, .pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button, .login-role-tabs a, button.users-tab, button.db-console-tab, .connection-toolbar > div > button, .po-switch button, button[role="tab"]) {
+    border-radius: 6px !important;
+    box-shadow: var(--product-shadow-tab) !important;
+    transition: box-shadow 150ms ease, border-color 150ms ease;
+  }
+  #root :is(.pam-topbar nav button, .pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button, .login-role-tabs a, button.users-tab, button.db-console-tab, .connection-toolbar > div > button, .po-switch button, button[role="tab"]):hover:not(:disabled) {
+    box-shadow: 0 5px 11px -5px rgb(24 24 27 / 20%) !important;
+  }
+  #root :is(.pam-topbar nav button[aria-current="page"], .pam-sidebar nav button[aria-current="page"], .connection-nav a[aria-current="page"], .rw-sidebar nav a[aria-current="page"], .rw-sidebar nav button[aria-current="page"], .login-role-tabs a[aria-current="page"], button.users-tab[aria-selected="true"], button.db-console-tab.is-active, .connection-toolbar > div > button.selected, .po-switch button[aria-pressed="true"], button[role="tab"][aria-selected="true"]) {
+    border: 1px solid var(--app-ink) !important;
+    box-shadow: var(--product-shadow-selected) !important;
+    font-weight: 700 !important;
+  }
+
+  #root :is(button.auth-primary, button.rw-primary, a.rw-primary, button.users-button[class*="!bg-"], button[class~="bg-[#155968]"], button[class*="!bg-"]):not([aria-current]):not([role="tab"]) {
+    border: 1px solid var(--app-ink) !important;
+    border-radius: 6px !important;
+    box-shadow: var(--product-shadow-action) !important;
+    font-size: 10px !important;
+    font-weight: 600 !important;
+    letter-spacing: .04em !important;
+  }
+  #root :is(button.auth-primary, button.rw-primary, a.rw-primary, button.users-button[class*="!bg-"], button[class~="bg-[#155968]"], button[class*="!bg-"]):not([aria-current]):not([role="tab"]):hover:not(:disabled) {
+    box-shadow: 0 4px 8px rgb(24 24 27 / 7%), 0 14px 20px -10px rgb(143 36 22 / 42%) !important;
+  }
+
+  #root :is(.pam-content-panel, .rw-panel, .rw-stat, .up-asset-card, .rw-asset-card, .connection-card, .connection-section, .chart-card, .dashboard-chart, .po-metric, .po-panel, .pam-users article, .pam-workspace article) {
+    border-color: var(--app-border) !important;
+    border-radius: var(--product-radius) !important;
+    box-shadow: var(--product-shadow-card) !important;
+  }
+  #root :is(.pam-content-panel, .auth-page .auth-grid > section:last-child > div, .rw-modal) {
+    border-radius: 10px !important;
+    box-shadow: 0 20px 42px -28px rgb(24 24 27 / 42%), 0 2px 7px rgb(24 24 27 / 4%) !important;
+  }
+  #root :is(.auth-input, .rw-form input:not([type="checkbox"]), .rw-form select, .rw-form textarea, .rw-search, .up-search, .up-global-search) {
+    border-radius: 6px !important;
+    border-color: var(--app-border) !important;
+    font-size: 12px;
+  }
+  #root :is(.rw-table th, .pam-workspace table th) {
+    font-size: 9px !important;
+    font-weight: 600 !important;
+    letter-spacing: .06em !important;
+    text-transform: uppercase;
+  }
+  #root :is(.rw-table td, .pam-workspace table td) { line-height: 1.65; }
+  #root :is(.rw-brand, .pam-topbar > div:first-child) { letter-spacing: -.025em !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #root :is(.pam-topbar nav button, .pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button, .login-role-tabs a, button.users-tab, button.db-console-tab, .po-switch button, button[role="tab"]) { transition: none !important; }
+  }
+}
+
+/* Role selection follows the welcome copy on every credential sign-in. */
+.login-role-selector{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:24px 0 0;padding:5px;border:1px solid var(--app-border,#d4d4d8);border-radius:9px;background:var(--app-canvas,#fffff0)}
+.login-role-option{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 5px;border:1px solid transparent;border-radius:5px;font-size:11px;font-weight:600;text-align:center;line-height:1.4;text-decoration:none;transition:box-shadow .15s,border-color .15s;white-space:nowrap}
+.login-role-option[aria-current=page]{border-color:var(--app-border,#d4d4d8);box-shadow:0 3px 7px #18181b18}
+.login-role-option:focus-visible{outline:2px solid #155968;outline-offset:3px}
+.login-role-option[aria-disabled=true]{opacity:.6;cursor:wait}
+@media(max-width:420px){.login-role-selector{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.login-role-option{font-size:12px;min-height:42px}}

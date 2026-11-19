@@ -1,14 +1,15 @@
 const allowedScreens = {
-    "Super Admin": [
+    super_admin: [
         "Dashboard",
         "Customer organizations",
         "Customer onboarding",
         "Tenant subscriptions",
         "Platform audit",
     ],
-    Admin: [
+    admin: [
         "Dashboard",
         "Users & groups",
+        "Teams",
         "Departments",
         "Team members",
         "Identity providers",
@@ -38,25 +39,18 @@ const allowedScreens = {
         "Integrations",
         "System settings",
     ],
-    "Team Lead": [
+    Lead: [
         "Dashboard",
-        "Team members",
-        "Access requests",
-        "Asset requests",
-        "Assets",
-        "Active sessions",
-        "Session recordings",
-        "Session policies",
+        "Team Assets",
+        "Requests & Approvals",
+        "Team Members",
+        "Sessions",
+        "Reports",
+        "Audit Logs",
     ],
-    User: [
-        "Dashboard",
-        "Access requests",
-        "Asset requests",
-        "Assets",
-        "Active sessions",
-        "Session recordings",
-    ],
+    user: ["Dashboard", "My Assets", "My Requests", "My Sessions", "Profile"],
 };
 export function canAccess(role, label) {
-    return (allowedScreens[role] || []).includes(label);
+    const canonical = ({ 'Super Admin': 'super_admin', Admin: 'admin', 'Team Lead': 'Lead', User: 'user' })[role] || role;
+    return (allowedScreens[canonical] || []).includes(label);
 }
