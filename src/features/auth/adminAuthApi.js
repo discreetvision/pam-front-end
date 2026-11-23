@@ -1,4 +1,4 @@
-﻿const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 
 const ADMIN_AUTH_PATH = "/api/v1/admin/auth";
 const ADMIN_API_PATH = "/api/v1/admin";
@@ -42,6 +42,7 @@ async function uploadAccountImport(token, file) {
 }
 
 export const adminAuthApi = {
+  signIn: ({ email, password }) => post(`${ADMIN_AUTH_PATH}/sign-in`, { email, password }),
   login: ({ email, password, role }) => post(role === 'Lead' ? '/api/v1/user/auth/team-lead/login' : `${ADMIN_AUTH_PATH}/login`, { email, password, role }),
   verifyMfa: ({ challengeId, method, code }) => post(`${ADMIN_AUTH_PATH}/mfa/verify`, { challengeId, method, code }),
   sendLoginEmailCode: (challengeId) => post(`${ADMIN_AUTH_PATH}/mfa/email/send`, { challengeId }),

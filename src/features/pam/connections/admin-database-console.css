@@ -1,0 +1,32 @@
+.admin-db-header { display: grid; gap: 10px; }
+.admin-db-header > button { justify-self: start; }
+.admin-db-identity { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+.admin-db-console .user-terminal__log { min-height: 180px; max-height: min(52vh, 460px); }
+.admin-db-console .user-terminal { margin-bottom: 0; }
+.admin-db-console .user-terminal__input { display: block; width: 100%; resize: vertical; }
+.admin-db-console .admin-db-editor { overflow: hidden; border: 1px solid #334155; border-radius: 10px; }
+.admin-db-console .admin-db-editor-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-top: 1px solid #334155; }
+.admin-db-console .admin-db-alert { border: 1px solid; border-radius: 10px; padding: 10px 14px; overflow-wrap: anywhere; }
+
+@layer ivoryOverrides {
+  #root .admin-db-console .admin-db-command-preview {
+    background-color: #080b0e !important;
+    color: #facc15 !important;
+  }
+  #root .admin-db-console .admin-db-editor-footer { background-color: #111821 !important; }
+  #root .admin-db-console .admin-db-editor-footer > span { color: #cbd5e1 !important; }
+  #root .admin-db-console .user-terminal__input::placeholder { color: #94a3b8 !important; opacity: 1; }
+  #root .admin-db-console .user-terminal__input:focus-visible { outline: 2px solid #facc15; outline-offset: -2px; }
+  #root .admin-db-console .admin-db-results,
+  #root .admin-db-console .admin-db-results :is(div, table, thead, tbody, tr, th, td, p, span, strong) {
+    background-color: #080b0e !important;
+    color: #86efac !important;
+    border-color: #283441 !important;
+  }
+  #root .admin-db-console .admin-db-alert,
+  #root .admin-db-console .admin-db-results .admin-db-alert {
+    background-color: #2a1218 !important;
+    color: #fca5a5 !important;
+    border-color: #70313a !important;
+  }
+}

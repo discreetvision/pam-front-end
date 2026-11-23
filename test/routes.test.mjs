@@ -46,3 +46,11 @@ test('main navigation pages round-trip through their browser URLs', () => {
   assert.equal(resolveRoute('/').page, 'Dashboard');
   assert.equal(resolveRoute('/missing').found, false);
 });
+
+test('shared SQL console URLs restore Connections navigation and the session ID', () => {
+  const id = 'ebc8e30a-31d7-4298-a5d6-4aa8683f99d0';
+  const route = resolveRoute('/connections/sql/' + id);
+  assert.equal(route.page, 'SQL console');
+  assert.equal(route.top, 'Connections');
+  assert.equal(route.consoleSessionId, id);
+});

@@ -7,7 +7,7 @@ import { Panel, Table } from './WorkspaceShell';
 import './lead-assets.css';
 
 const defaultCommand = session => session?.provider === 'mongodb' ? '{"find":"collection","filter":{}}'
-  : session?.databaseName ? 'SELECT 1 AS connected;' : 'SHOW DATABASES;';
+  : session?.databaseName ? 'SELECT 1;' : 'SHOW DATABASES;';
 
 function QueryResult({ result }) {
   return <div className="lead-query-result">
@@ -42,7 +42,7 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
   const mysqlTerminal = terminal && account?.platform.toLowerCase() === 'mysql';
   const canConnect = !!policy?.enabled && policy.modes?.includes(mode);
   const validReason = !resource?.smart?.reasonRequired || reason.trim().length >= 10;
-  const options = discovery?.databases ?? policy?.databases ?? [];
+  const options = (discovery?.databases ?? policy?.databases ?? []).filter(name => account?.platform.toLowerCase() !== 'oracle' || name === account.serviceName);
   const selectedDatabase = options.includes(database) ? database : '';
   const switching = session?.provider === 'mysql' && terminal;
   const databaseOptions = [...new Set([session?.databaseName, ...options].filter(Boolean))];
@@ -144,6 +144,7 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
         {progress && <OperationProgress label={progress}/>}
         {session && resource ? <>
           {terminal && <UserTerminal history={history} renderOutput={value => <QueryResult result={value}/>}/>}
+          {['postgresql', 'oracle', 'mssql'].includes(session.provider) && <p>Use the operations allowed by your assignment. UPDATE and DELETE require a WHERE column = value condition.</p>}
           <textarea aria-label="Team Lead database command" rows={6} maxLength={16000} value={command} disabled={!!blocked}
             className={terminal ? 'user-terminal__input' : undefined} onChange={event => setCommand(event.target.value)}
             onKeyDown={event => {

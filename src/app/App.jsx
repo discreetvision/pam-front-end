@@ -11,6 +11,7 @@ import UserPortal from '../features/user/UserPortal';
 export default function App() {
   const [session, setSession] = useState(() => readStoredSession());
   const [profile, setProfile] = useState(null);
+  const [userVerification, setUserVerification] = useState(null);
   const invitationRoute = window.location.pathname === "/admin/invitation";
   const userRoute = window.location.pathname === '/user' || window.location.pathname.startsWith('/user/');
   const invitationToken = new URLSearchParams(window.location.search).get("token") || "";
@@ -43,6 +44,10 @@ export default function App() {
   }, [session?.token, userRoute]);
 
   const handleAuthenticated = (nextSession) => {
+    if (userRoute || new URLSearchParams(window.location.search).has("role")) {
+      window.history.replaceState(null, "", "/");
+    }
+    setProfile(null);
     const safeSession = {
       token: nextSession.token,
       expiresIn: nextSession.expiresIn,
@@ -60,7 +65,10 @@ export default function App() {
     setProfile(null);
   };
 
-  if (userRoute) return <UserPortal/>;
+  const renderSignIn = (error) => <AdminAuthPage onAuthenticated={handleAuthenticated} onUserVerification={setUserVerification} initialError={error}/>;
+  if (userRoute || userVerification) {
+    return <UserPortal pending={userVerification} onVerificationEnd={() => setUserVerification(null)} renderSignIn={renderSignIn}/>;
+  }
   if (invitationRoute) {
     return (
       <div className="flex min-h-screen flex-col">
@@ -71,7 +79,7 @@ export default function App() {
   }
 
   if (!session?.token) {
-    return <AdminAuthPage onAuthenticated={handleAuthenticated} />;
+    return renderSignIn();
   }
 
   if ((profile || session.admin)?.role === 'Lead') return <Suspense fallback={<p role="status" className="p-8">Loading team workspace...</p>}><TeamLeadWorkspace token={session.token} profile={profile || session.admin} onLogout={handleLogout}/></Suspense>;

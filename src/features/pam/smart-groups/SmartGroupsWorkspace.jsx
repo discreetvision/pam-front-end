@@ -5,7 +5,7 @@ import {Panel,Stats,Table,Badge,Empty} from '../../workspace/WorkspaceShell';
 import {workspaceApi,date} from '../../workspace/workspaceApi';
 import useModalFocus from '../../workspace/useModalFocus';
 import {navigateBrowser} from '../useBrowserRoute';
-import {GroupForm,AssignmentForm,blankGroup,groupDraft,blankAssignment,assignmentDraft,Field,Picker} from './SmartGroupForms';
+import {providerLabels,GroupForm,AssignmentForm,blankGroup,groupDraft,blankAssignment,assignmentDraft,Field,Picker} from './SmartGroupForms';
 import {smartViews} from './SmartGroupNavigation';
 import LeadTaskGroups from './LeadTaskGroups';
 import './smart-groups.css';
@@ -145,7 +145,7 @@ export default function SmartGroupsWorkspace({token,profile,route,embedded=false
       {assignment.databasePolicy&&!Array.isArray(assignment.databasePolicy.databases)&&<details className="sg-provider-summary">
        <summary>Database policies</summary>
        {Object.entries(assignment.databasePolicy).map(([provider,policy])=><p key={provider}>
-        <strong>{provider==='mysql'?'MySQL':'MongoDB'}</strong> {policy.allDatabases?'All account-accessible databases':policy.databases.join(', ')}
+        <strong>{providerLabels[provider] || provider}</strong> {policy.allDatabases?'All account-accessible databases':policy.databases.join(', ')}
        </p>)}
       </details>}
      </div>,

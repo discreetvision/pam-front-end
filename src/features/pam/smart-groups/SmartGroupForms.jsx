@@ -21,21 +21,25 @@ export function GroupForm({initial,data,onPreview,onSave,onCancel,busy,error,lea
  const userOptions=catalogue.users.map(u=>({id:u.id,label:u.displayName,detail:(u.department||'No department')+' / '+u.email+' / '+u.status}));
  return <form onSubmit={submit} className="rw-stack"><fieldset disabled={busy||!!preview} className="sg-form-grid"><div className="rw-stack"><Panel title="Group details"><div className="rw-form"><Field label="Name" required minLength={2} maxLength={120} autoFocus value={draft.name} onChange={e=>patch('name',e.target.value)}/><Field label="Description"><textarea maxLength={1000} rows={3} value={draft.description} onChange={e=>patch('description',e.target.value)}/></Field><div className="sg-field-pair"><Field label="Status"><select value={draft.status} disabled={lead} onChange={e=>patch('status',e.target.value)}><option value="active">Active</option><option value="disabled">Disabled</option></select></Field><Field label={draft.kind==='user'?'Group owner *':'Review owner (optional)'}><select required={draft.kind==='user'} disabled={lead} value={draft.ownerLeadId||''} onChange={e=>patch('ownerLeadId',e.target.value||null)}><option value="">{draft.kind==='user'?'Choose a Team Lead':'Tenant administrators'}</option>{catalogue.leads.map(l=><option key={l.id} value={l.id}>{l.displayName}</option>)}</select></Field></div>{draft.kind==='user'&&<label className="sg-check"><input type="checkbox" disabled={lead} checked={draft.allowLeadManage} onChange={e=>patch('allowLeadManage',e.target.checked)}/><span>Let the owner edit notes and remove members<small>Additions require administrator approval.</small></span></label>}{draft.kind==='user'&&!catalogue.leads.length&&!lead&&<p className="sg-warning">Create an active Team Lead under Users before saving this group.</p>}</div></Panel><Panel title={draft.kind==='asset'?'Assets in this group':'People in this group'} description={draft.mode==='automatic'?'Matching joiners are included; leavers stop matching automatically.':'Choose only the resources or users this group needs.'}><div className="rw-form"><div className="sg-mode-switch"><button type="button" aria-pressed={draft.mode==='manual'} disabled={lead} onClick={()=>{patch('mode','manual');patch('rule',blankGroup(draft.kind).rule);}}>Manual</button><button type="button" aria-pressed={draft.mode==='automatic'} disabled={lead} onClick={()=>{patch('mode','automatic');patch('resourceKeys',[]);patch('userIds',[]);}}>Automatic rules</button></div>{draft.mode==='manual'?<Picker label={draft.kind==='asset'?'assets':'users'} options={draft.kind==='asset'?assetOptions:userOptions} selected={draft.kind==='asset'?draft.resourceKeys:draft.userIds} onChange={ids=>patch(draft.kind==='asset'?'resourceKeys':'userIds',ids)}/>:<div className="rw-stack">{draft.kind==='asset'?<><div className="sg-checkbox-grid">{['database','server','cloud','web','api'].map(type=><label key={type}><input type="checkbox" checked={(draft.rule.types||[]).includes(type)} onChange={()=>rule('types',(draft.rule.types||[]).includes(type)?draft.rule.types.filter(t=>t!==type):[...draft.rule.types||[],type])}/>{type}</label>)}</div>{[['environments','Environments','production, staging'],['providers','Providers','mysql, mongodb'],['tags','All of these tags','critical, finance']].map(([key,label,placeholder])=><Field key={key} label={label} placeholder={placeholder} value={rawRules[key]||''} onChange={e=>{setRawRules(r=>({...r,[key]:e.target.value}));rule(key,split(e.target.value));}}/>)}</>:<>{[['departments','Departments','DBA, Engineering'],['locations','Locations','Mumbai, Pune']].map(([key,label,placeholder])=><Field key={key} label={label} placeholder={placeholder} value={rawRules[key]||''} onChange={e=>{setRawRules(r=>({...r,[key]:e.target.value}));rule(key,split(e.target.value));}}/>)}<Field label="Identity source"><select value={draft.rule.authWays?.[0]||''} onChange={e=>rule('authWays',e.target.value?[e.target.value]:[])}><option value="">Any source</option><option value="local">Local</option><option value="active_directory">Active Directory</option><option value="entra_id">Entra ID</option><option value="google_workspace">Google Workspace</option></select></Field></>}</div>}</div></Panel>{draft.kind==='user'&&!lead&&<Panel title="Nested groups" description="Members of child groups inherit membership here. Five levels maximum."><div className="rw-form"><Picker label="user groups" options={data.groups.filter(g=>g.kind==='user'&&g.id!==currentId).map(g=>({id:g.id,label:g.name,detail:g.memberCount+' members'}))} selected={draft.nestedGroupIds} onChange={ids=>patch('nestedGroupIds',ids)}/></div></Panel>}</div><div className="rw-stack"><Panel title="Access stays separate"><div className="sg-help"><Layers size={22}/><h3>{draft.kind==='asset'?'Asset Group = what':'User Group = who'}</h3><p>Creating a group does not grant access. Use an assignment to connect people and assets with explicit rules.</p><div><ShieldCheck size={15}/><span>Changes are audited.</span></div><div><Users size={15}/><span>Owners review groups every 90 days.</span></div></div></Panel></div></fieldset>{error&&<p role="alert" className="rw-message rw-error">{error}</p>}{preview?<Preview value={preview} onEdit={()=>setPreview(null)} busy={busy} onSave={async()=>{if(!await onSave(draft,preview.previewToken))setPreview(null);}}/>:<div className="sg-form-actions"><button type="button" className="rw-action" disabled={busy} onClick={onCancel}>Cancel</button><button className="rw-action rw-primary" disabled={busy}><Eye size={14}/>{busy?'Calculating...':'Preview group'}</button></div>}</form>;
 }
+const delegatedOperations = ['SELECT', 'SHOW', 'DESCRIBE', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP'];
 const providerOperations={
  mysql:['SELECT','SHOW','DESCRIBE','INSERT','UPDATE','DELETE','CREATE','DROP'],
+ postgresql:delegatedOperations, oracle:delegatedOperations, mssql:delegatedOperations,
  mongodb:['find','count','distinct','aggregate','listCollections','listIndexes','insert','update','delete','create','drop'],
 };
-const providerLabels={mysql:'MySQL',mongodb:'MongoDB'};
+export const providerLabels={postgresql:'PostgreSQL',oracle:'Oracle',mssql:'SQL Server',mysql:'MySQL',mongodb:'MongoDB'};
 function databaseDrafts(stored){
  return Object.fromEntries(Object.entries(providerOperations).map(([provider,operations])=>{
-  const policy=Array.isArray(stored?.databases)?stored:stored?.[provider];
+  const policy=Array.isArray(stored?.databases)?(['mysql','mongodb'].includes(provider)?stored:undefined):stored?.[provider];
   return [provider,{policy,enabled:policy?.enabled??(!stored||Array.isArray(stored.databases)),databases:policy?.databases.join(', ')||'',
    allDatabases:policy?.allDatabases??false,targets:policy?.targets.join(', ')||'*',
    limits:{maxCommands:policy?.maxCommands??50,maxDailyCommands:policy?.maxDailyCommands??200,sessionMinutes:policy?.sessionMinutes??30,idleMinutes:policy?.idleMinutes??5},
-   allowed:(policy?.allowedOperations|| (provider==='mysql'?['SELECT','SHOW','DESCRIBE']:['find','count','listCollections','listIndexes'])).filter(operation=>operations.includes(operation))}];
+   requireConfirmation:policy?.requireConfirmation??true,
+   denied:policy?.deniedOperations??(provider==='mongodb'?['drop']:['DROP']),
+   allowed:(policy?.allowedOperations|| (provider==='mysql'?['SELECT','SHOW','DESCRIBE']:provider==='mongodb'?['find','count','listCollections','listIndexes']:['SELECT'])).filter(operation=>operations.includes(operation))}];
  }));
 }
-function AllowedDatabases({ value, onChange, required, savedNames }) {
+function AllowedDatabases({ value, onChange, required, savedNames, oracle }) {
  const selected=split(value);
  function selectNames(names) {
   onChange([...new Set([...selected,...names])].join(', '));
@@ -48,7 +52,7 @@ function AllowedDatabases({ value, onChange, required, savedNames }) {
     <label className="sg-check"><input type="checkbox" checked={selected.includes(name)} onChange={event=>event.target.checked?selectNames([name]):onChange(selected.filter(item=>item!==name).join(', '))}/><span>{name}</span></label>
    </li>)}</ul> : <p>This vault account has no saved, assignable database name. Enter the exact database name to allow below.</p>}
   </div>}
-  <Field label="Allowed databases" required={required} value={value} placeholder="reporting, finance" help="Enter exact names separated by commas. Only these databases are allowed." onChange={event=>onChange(event.target.value)}/>
+  <Field label={oracle?"Allowed Oracle services":"Allowed databases"} required={required} value={value} placeholder="reporting, finance" help="Enter exact names separated by commas. Only these databases are allowed." onChange={event=>onChange(event.target.value)}/>
  </div>;
 }
 export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,error}){
@@ -58,7 +62,7 @@ export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,erro
  const accountScope=draft.scope==='account';
  const accountOptions=data.catalog.resources.flatMap(resource=>resource.sources||[]).filter(source=>source.status==='active');
  const chosenAccount=accountOptions.find(source=>source.id===draft.accountId&&source.type===draft.accountType);
- const supportsAccountConsole=chosenAccount?.type==='database'&&['mysql','mongodb'].includes(chosenAccount.provider.toLowerCase());
+ const supportsAccountConsole=chosenAccount?.type==='database'&&Object.hasOwn(providerOperations,chosenAccount.provider.toLowerCase());
  const providers=accountScope?(supportsAccountConsole?[chosenAccount.provider.toLowerCase()]:[]):group?.databaseProviders||[];
  function updateProvider(provider,patch){
   setPreview(null);
@@ -83,8 +87,8 @@ export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,erro
    const entry=providerDrafts[provider];
    const {allDatabases:previousAll,...previous}=entry.policy||{};
    return [provider,{...previous,...entry.limits,enabled:true,databases:entry.allDatabases?[]:split(entry.databases),
-    ...(entry.allDatabases?{allDatabases:true}:{}),targets:split(entry.targets),allowedOperations:entry.allowed,
-    deniedOperations:entry.policy?.deniedOperations??(provider==='mysql'?['DROP']:['drop'])}];
+    ...(entry.allDatabases?{allDatabases:true}:{}),targets:split(entry.targets),allowedOperations:entry.allowed,requireConfirmation:entry.requireConfirmation,
+    deniedOperations:entry.denied}];
   }));
   return {...values,assetGroupId:accountScope?null:draft.assetGroupId||null,accountId:accountScope?draft.accountId:null,
    accountType:accountScope?draft.accountType:null,databasePolicy:draft.level!=='view'&&!draft.deny&&Object.keys(policies).length?policies:null};
@@ -101,11 +105,26 @@ export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,erro
      <div className="sg-provider-heading"><strong>{providerLabels[provider]}</strong><label className="sg-check"><input type="checkbox" checked={config.enabled} onChange={event=>updateProvider(provider,{enabled:event.target.checked})}/> Allow connections</label></div>
      {config.enabled&&<div className="sg-provider-fields">
       {provider==='mongodb'&&<Field label="MongoDB database scope"><select value={config.allDatabases?'all':'selected'} onChange={event=>updateProvider(provider,{allDatabases:event.target.value==='all'})}><option value="selected">Selected databases</option><option value="all">All account-accessible databases</option></select></Field>}
-      {config.allDatabases?<small>System databases are excluded. The saved account must have access.</small>:<AllowedDatabases required value={config.databases} savedNames={[...new Set(names||[])]} onChange={databases=>updateProvider(provider,{databases})}/>}
-      <Field label={provider==='mysql'?'Allowed tables':'Allowed collections'} value={config.targets} placeholder="* or exact names" onChange={event=>updateProvider(provider,{targets:event.target.value})}/>
-      <div className="sg-checkbox-grid" aria-label={providerLabels[provider]+' allowed operations'}>{providerOperations[provider].map(operation=><label key={operation}>
+      {config.allDatabases?<small>System databases are excluded. The saved account must have access.</small>:<AllowedDatabases required oracle={provider==="oracle"} value={config.databases} savedNames={[...new Set(names||[])]} onChange={databases=>updateProvider(provider,{databases})}/>}
+      <Field label={provider==='mongodb'?'Allowed collections':'Allowed tables'} value={config.targets} placeholder="* or exact names" onChange={event=>updateProvider(provider,{targets:event.target.value})}/>
+      {providerOperations[provider] === delegatedOperations ? <>
+        <fieldset>
+          <legend className="text-sm font-medium">Allowed commands</legend>
+          <div className="sg-checkbox-grid">
+            {delegatedOperations.map(operation => <label key={operation}>
+              <input type="checkbox" checked={config.allowed.includes(operation) && !config.denied.includes(operation)}
+                onChange={event => updateProvider(provider, {
+                  allowed: event.target.checked ? [...new Set([...config.allowed, operation])] : config.allowed.filter(item => item !== operation),
+                  denied: event.target.checked ? config.denied.filter(item => item !== operation) : config.denied,
+                })}/>{operation}
+            </label>)}
+          </div>
+        </fieldset>
+        <small>Unchecked commands are blocked. Writes and table changes require exact table names. UPDATE and DELETE require WHERE column = value.</small>
+        <label className="sg-check"><input type="checkbox" checked={config.requireConfirmation} onChange={event => updateProvider(provider, { requireConfirmation: event.target.checked })}/> Confirm writes before execution</label>
+      </> : <div className="sg-checkbox-grid" aria-label={providerLabels[provider]+' allowed operations'}>{providerOperations[provider].map(operation=><label key={operation}>
        <input type="checkbox" checked={config.allowed.includes(operation)} onChange={()=>updateProvider(provider,{allowed:config.allowed.includes(operation)?config.allowed.filter(value=>value!==operation):[...config.allowed,operation]})}/>{operation}
-      </label>)}</div>
+      </label>)}</div>}
       <details className="sg-provider-summary">
        <summary>Session limits</summary>
        <div className="sg-field-pair mt-3">

@@ -58,7 +58,7 @@
   }
 
   /* Compact, spaced labels echo the reference without enlarging the app chrome. */
-  #root :is(.pam-topbar nav button, .login-role-tabs a, button.users-tab, button.db-console-tab, .connection-toolbar > div > button, .po-switch button, button[role="tab"]) {
+  #root :is(.pam-topbar nav button, button.users-tab, button.db-console-tab, .connection-toolbar > div > button, .po-switch button, button[role="tab"]) {
     font-size: 10px !important;
     line-height: 1.45 !important;
     font-weight: 600 !important;
@@ -77,15 +77,15 @@
   }
 
   /* One tab treatment across administrator, platform, lead and user navigation. */
-  #root :is(.pam-topbar nav button, .pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button, .login-role-tabs a, button.users-tab, button.db-console-tab, .connection-toolbar > div > button, .po-switch button, button[role="tab"]) {
+  #root :is(.pam-topbar nav button, .pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button, button.users-tab, button.db-console-tab, .connection-toolbar > div > button, .po-switch button, button[role="tab"]) {
     border-radius: 6px !important;
     box-shadow: var(--product-shadow-tab) !important;
     transition: box-shadow 150ms ease, border-color 150ms ease;
   }
-  #root :is(.pam-topbar nav button, .pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button, .login-role-tabs a, button.users-tab, button.db-console-tab, .connection-toolbar > div > button, .po-switch button, button[role="tab"]):hover:not(:disabled) {
+  #root :is(.pam-topbar nav button, .pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button, button.users-tab, button.db-console-tab, .connection-toolbar > div > button, .po-switch button, button[role="tab"]):hover:not(:disabled) {
     box-shadow: 0 5px 11px -5px rgb(24 24 27 / 20%) !important;
   }
-  #root :is(.pam-topbar nav button[aria-current="page"], .pam-sidebar nav button[aria-current="page"], .connection-nav a[aria-current="page"], .rw-sidebar nav a[aria-current="page"], .rw-sidebar nav button[aria-current="page"], .login-role-tabs a[aria-current="page"], button.users-tab[aria-selected="true"], button.db-console-tab.is-active, .connection-toolbar > div > button.selected, .po-switch button[aria-pressed="true"], button[role="tab"][aria-selected="true"]) {
+  #root :is(.pam-topbar nav button[aria-current="page"], .pam-sidebar nav button[aria-current="page"], .connection-nav a[aria-current="page"], .rw-sidebar nav a[aria-current="page"], .rw-sidebar nav button[aria-current="page"], button.users-tab[aria-selected="true"], button.db-console-tab.is-active, .connection-toolbar > div > button.selected, .po-switch button[aria-pressed="true"], button[role="tab"][aria-selected="true"]) {
     border: 1px solid var(--app-ink) !important;
     box-shadow: var(--product-shadow-selected) !important;
     font-weight: 700 !important;
@@ -108,7 +108,7 @@
     border-radius: var(--product-radius) !important;
     box-shadow: var(--product-shadow-card) !important;
   }
-  #root :is(.pam-content-panel, .auth-page .auth-grid > section:last-child > div, .rw-modal) {
+  #root :is(.pam-content-panel, .rw-modal) {
     border-radius: 10px !important;
     box-shadow: 0 20px 42px -28px rgb(24 24 27 / 42%), 0 2px 7px rgb(24 24 27 / 4%) !important;
   }
@@ -127,14 +127,63 @@
   #root :is(.rw-brand, .pam-topbar > div:first-child) { letter-spacing: -.025em !important; }
 
   @media (prefers-reduced-motion: reduce) {
-    #root :is(.pam-topbar nav button, .pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button, .login-role-tabs a, button.users-tab, button.db-console-tab, .po-switch button, button[role="tab"]) { transition: none !important; }
+    #root :is(.pam-topbar nav button, .pam-sidebar nav button, .connection-nav a, .rw-sidebar nav a, .rw-sidebar nav button, button.users-tab, button.db-console-tab, .po-switch button, button[role="tab"]) { transition: none !important; }
   }
 }
 
-/* Role selection follows the welcome copy on every credential sign-in. */
-.login-role-selector{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:24px 0 0;padding:5px;border:1px solid var(--app-border,#d4d4d8);border-radius:9px;background:var(--app-canvas,#fffff0)}
-.login-role-option{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 5px;border:1px solid transparent;border-radius:5px;font-size:11px;font-weight:600;text-align:center;line-height:1.4;text-decoration:none;transition:box-shadow .15s,border-color .15s;white-space:nowrap}
-.login-role-option[aria-current=page]{border-color:var(--app-border,#d4d4d8);box-shadow:0 3px 7px #18181b18}
-.login-role-option:focus-visible{outline:2px solid #155968;outline-offset:3px}
-.login-role-option[aria-disabled=true]{opacity:.6;cursor:wait}
-@media(max-width:420px){.login-role-selector{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.login-role-option{font-size:12px;min-height:42px}}
+
+
+@layer ivoryOverrides {
+  #root .auth-page.auth-stage {
+    background-color: var(--app-canvas) !important;
+    background-image:
+      radial-gradient(ellipse at 77% 41%, rgb(21 89 104 / 17%), transparent 44%),
+      radial-gradient(ellipse at 8% 90%, rgb(21 89 104 / 7%), transparent 48%),
+      radial-gradient(rgb(21 89 104 / 13%) 0.8px, transparent 0.8px) !important;
+    background-size: auto, auto, 24px 24px;
+  }
+
+  #root .auth-stage .auth-grid,
+  #root .auth-stage .auth-grid > section {
+    background-color: transparent !important;
+  }
+
+  #root .auth-stage .auth-sign-in-card {
+    background-color: #fffffa !important;
+    border-color: rgb(21 89 104 / 21%) !important;
+    border-radius: 24px;
+    box-shadow: 0 32px 64px -24px rgb(12 52 61 / 45%), 0 5px 15px rgb(12 52 61 / 9%);
+  }
+
+  #root .auth-stage :is(.auth-input, button, a):focus-visible {
+    outline: 2px solid #155968;
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-sign-in-card {
+    animation: auth-card-enter 420ms cubic-bezier(.2, .75, .3, 1) both;
+  }
+
+  @keyframes auth-card-enter {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-stage .auth-primary {
+    transition: none;
+  }
+
+  .auth-stage .auth-primary:hover:not(:disabled) {
+    transform: none;
+  }
+}

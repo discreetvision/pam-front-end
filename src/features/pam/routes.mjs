@@ -20,9 +20,10 @@ export function resolveRoute(pathname) {
   const smartRoute = path.match(/^\/smart-groups(?:\/(assets|users|assignments))?(?:\/(new|[a-f0-9-]{36}))?(?:\/(edit))?$/i);
   const connectionView = Object.keys(connectionPaths).find(key => connectionPaths[key] === path);
   const mongoRoute = path.match(/^\/connections\/mongodb\/([a-f0-9-]{36})$/i);
+  const sqlRoute = path.match(/^\/connections\/sql\/([a-f0-9-]{36})$/i);
   const mysqlRoute = path.match(/^\/connections\/mysql\/([a-f0-9-]{36})$/i);
   const userTab = Object.keys(userPaths).find(key => userPaths[key] === path);
   const accountTab = Object.keys(accountPaths).find(key => accountPaths[key] === path);
-  const match = smartRoute ? ['Smart Group', path, 'Smart Group'] : mongoRoute ? ['MongoDB console', path, 'Connections'] : mysqlRoute ? ['MySQL console', path, 'Connections'] : connectionView ? ['Integrations', path, 'Connections'] : userTab ? ['Users & groups', path, 'Users'] : accountTab ? ['Privileged accounts', path, 'Account'] : pages.find(row => row[1] === path);
-  return { smartView: smartRoute?.[1] || 'assets', smartId: smartRoute?.[2] !== 'new' ? smartRoute?.[2] : null, smartAction: smartRoute?.[3] || (smartRoute?.[2] === 'new' ? 'new' : null), consoleSessionId: mongoRoute?.[1] || mysqlRoute?.[1], connectionView: connectionView || 'connections', page: match?.[0] || 'Dashboard', top: match?.[2] || 'Dashboard', userTab: userTab || 'All users', accountTab: accountTab || 'Discover accounts', found: Boolean(match) || path === '/' };
+  const match = smartRoute ? ['Smart Group', path, 'Smart Group'] : mongoRoute ? ['MongoDB console', path, 'Connections'] : sqlRoute ? ['SQL console', path, 'Connections'] : mysqlRoute ? ['MySQL console', path, 'Connections'] : connectionView ? ['Integrations', path, 'Connections'] : userTab ? ['Users & groups', path, 'Users'] : accountTab ? ['Privileged accounts', path, 'Account'] : pages.find(row => row[1] === path);
+  return { smartView: smartRoute?.[1] || 'assets', smartId: smartRoute?.[2] !== 'new' ? smartRoute?.[2] : null, smartAction: smartRoute?.[3] || (smartRoute?.[2] === 'new' ? 'new' : null), consoleSessionId: mongoRoute?.[1] || mysqlRoute?.[1] || sqlRoute?.[1], connectionView: connectionView || 'connections', page: match?.[0] || 'Dashboard', top: match?.[2] || 'Dashboard', userTab: userTab || 'All users', accountTab: accountTab || 'Discover accounts', found: Boolean(match) || path === '/' };
 }

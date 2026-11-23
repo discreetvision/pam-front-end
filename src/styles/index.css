@@ -383,14 +383,14 @@
 
 /* Ivory tabs have depth while actions keep their existing flat treatment. */
 @layer ivoryOverrides {
-  #root :is(.login-role-tabs a,.pam-topbar nav button,.pam-sidebar nav button,.connection-nav a,button.users-tab,button.db-console-tab,.connection-toolbar > div > button,.po-switch button,button[role="tab"]) {
+  #root :is(.pam-topbar nav button,.pam-sidebar nav button,.connection-nav a,button.users-tab,button.db-console-tab,.connection-toolbar > div > button,.po-switch button,button[role="tab"]) {
     box-shadow:0 2px 4px #18181b0a,0 1px 2px #18181b08 !important;
     transition:box-shadow 160ms ease,border-color 160ms ease;
   }
-  #root :is(.login-role-tabs a,.pam-topbar nav button,.pam-sidebar nav button,.connection-nav a,button.users-tab,button.db-console-tab,.connection-toolbar > div > button,.po-switch button,button[role="tab"]):hover:not(:disabled) {
+  #root :is(.pam-topbar nav button,.pam-sidebar nav button,.connection-nav a,button.users-tab,button.db-console-tab,.connection-toolbar > div > button,.po-switch button,button[role="tab"]):hover:not(:disabled) {
     box-shadow:0 4px 10px #18181b14,0 1px 3px #18181b0a !important;
   }
-  #root :is(.login-role-tabs a[aria-current="page"],.pam-topbar nav button[aria-current="page"],.pam-sidebar nav button[aria-current="page"],.connection-nav a[aria-current="page"],button.users-tab[aria-selected="true"],button.db-console-tab.is-active,.connection-toolbar > div > button.selected,.po-switch button[aria-pressed="true"],button[role="tab"][aria-selected="true"]) {
+  #root :is(.pam-topbar nav button[aria-current="page"],.pam-sidebar nav button[aria-current="page"],.connection-nav a[aria-current="page"],button.users-tab[aria-selected="true"],button.db-console-tab.is-active,.connection-toolbar > div > button.selected,.po-switch button[aria-pressed="true"],button[role="tab"][aria-selected="true"]) {
     box-shadow:0 5px 14px #18181b1a,0 2px 4px #18181b0d !important;
     border-color:#18181b !important;
   }
