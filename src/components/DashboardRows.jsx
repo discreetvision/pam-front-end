@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import './dashboard-rows.css';
 
-export default function DashboardRows({ rows, label, filterKey, children }) {
+export default function DashboardRows({ rows, label, filterKey, hideSinglePage = false, children }) {
   const [size, setSize] = useState(5);
   const [page, setPage] = useState(1);
   const pages = Math.max(1, Math.ceil(rows.length / size));
@@ -14,7 +14,7 @@ export default function DashboardRows({ rows, label, filterKey, children }) {
 
   return <div className="dashboard-rows">
     {children(rows.slice(start, end))}
-    {rows.length > 0 && <nav className="dashboard-pager" aria-label={label + ' pagination'}>
+    {rows.length > (hideSinglePage ? 5 : 0) && <nav className="dashboard-pager" aria-label={label + ' pagination'}>
       <span aria-live="polite">{start + 1}–{end} of {rows.length}</span>
       <div className="dashboard-pager-controls">
         <label>Rows <select aria-label={label + ' rows per page'} value={size} onChange={event => {

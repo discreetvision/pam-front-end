@@ -48,7 +48,7 @@ export default function SmartResourceActions({ resource, token, onRefresh, lead 
   return <>
     <div className="sg-resource-actions">
       {approval && <button className="rw-action" disabled={smart.approvalState === 'pending'} onClick={() => open('request')}><ClipboardCheck size={13}/>{smart.approvalState === 'pending' ? 'Approval pending' : 'Request approval'}</button>}
-      {smart.canManage && <button className="rw-action" onClick={() => open('manage')}><Pencil size={13}/>Rename</button>}
+      {!lead && smart.canManage && <button className="rw-action" onClick={() => open('manage')}><Pencil size={13}/>Rename</button>}
     </div>
     {mode && <div className="rw-modal-backdrop">
       <section className="rw-modal" role="dialog" aria-modal="true" aria-labelledby="resource-action-title">

@@ -360,7 +360,7 @@
     border:1px solid #d4d4d8 !important;
     box-shadow:none !important;
   }
-  #root :is(button[class*="bg-red-600"],button.font-bold,button[class*="!bg-"],button.auth-primary,button[aria-current="page"],button[aria-pressed="true"],button.selected,button.is-active) {
+  #root :is(button[class*="bg-red-600"],button.font-bold,button[class*="!bg-"],button.auth-primary,button.rw-primary,button[aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.selected,button.is-active) {
     background:#fffff0 !important;
     color:#18181b !important;
     border-color:#18181b !important;
@@ -395,13 +395,13 @@
     border-color:#18181b !important;
   }
   #root :is(.rw-sidebar nav :is(a, button), .pam-topbar nav button, .sg-embedded-tabs button):hover:not(:disabled) {
-    background: #eff4e9 !important;
+    background: #fffff0 !important;
   }
   #root :is(.rw-sidebar nav :is(a, button)[aria-current="page"], .pam-topbar nav button[aria-current="page"], .sg-embedded-tabs button[aria-pressed="true"]) {
-    background: #e3efea !important;
-    border-color: #9dbbb5 !important;
-    box-shadow: inset 3px 0 #155968, 0 3px 8px #173b3a12 !important;
-    color: #155968 !important;
+    background: #fffff0 !important;
+    border-color: #18181b !important;
+    box-shadow: inset 3px 0 #18181b, 0 3px 8px #18181b12 !important;
+    color: #18181b !important;
   }
   @media(prefers-reduced-motion:reduce) {
     #root :is(nav button,.connection-nav a,button.users-tab,button.db-console-tab,.connection-toolbar > div > button,.po-switch button,button[role="tab"]) { transition:none; }

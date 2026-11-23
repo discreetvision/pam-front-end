@@ -1,5 +1,6 @@
 import { ChevronRight, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import SolutionFooter from "../../components/SolutionFooter";
+import kubernesisLogo from '../../assets/kubernesis-logo.png';
 import './workspace.css';
 
 export function Empty({ icon: Icon = ShieldCheck, title, description, action }) {
@@ -31,7 +32,7 @@ export default function WorkspaceShell({ role, name, email, tabs, tab, setTab, t
   return <div className={'rw-shell ' + className}>
     <a className="rw-skip-link" href="#workspace-content">Skip to content</a>
     <aside className="rw-sidebar">
-      <a href={role === 'Team Lead' ? '/?role=Lead' : '/user/dashboard'} className="rw-brand"><span><ShieldCheck size={23}/></span><div>KSPLPAM<small>Privileged access</small></div></a>
+      <a href={role === 'Team Lead' ? '/?role=Lead' : '/user/dashboard'} className="rw-brand"><span>{role === 'Team Lead' ? <img src={kubernesisLogo} alt="" width="25" height="25"/> : <ShieldCheck size={23}/>}</span><div>KSPLPAM<small>Privileged access</small></div></a>
       <div className="rw-role">{role} workspace</div>
       <nav aria-label={role + ' navigation'}>{tabs.map(({ label, icon: Icon, href }) => {
         const content = <><Icon size={18}/><span>{label}</span>{['Requests & Approvals', 'My Requests'].includes(label) && pending > 0 && <b>{pending}</b>}{tab === label && <ChevronRight size={14}/>}</>;

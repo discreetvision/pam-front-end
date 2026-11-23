@@ -9,9 +9,7 @@ const allowedScreens = {
     admin: [
         "Dashboard",
         "Users & groups",
-        "Teams",
         "Departments",
-        "Team members",
         "Identity providers",
         "MFA policies",
         "Access requests",
@@ -41,9 +39,8 @@ const allowedScreens = {
     ],
     Lead: [
         "Dashboard",
-        "Team Assets",
+        "Smart Groups",
         "Requests & Approvals",
-        "Team Members",
         "Sessions",
         "Reports",
         "Audit Logs",

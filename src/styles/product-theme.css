@@ -96,7 +96,7 @@
     border-radius: 6px !important;
     box-shadow: var(--product-shadow-action) !important;
     font-size: 10px !important;
-    font-weight: 600 !important;
+    font-weight: 700 !important;
     letter-spacing: .04em !important;
   }
   #root :is(button.auth-primary, button.rw-primary, a.rw-primary, button.users-button[class*="!bg-"], button[class~="bg-[#155968]"], button[class*="!bg-"]):not([aria-current]):not([role="tab"]):hover:not(:disabled) {

@@ -3,7 +3,7 @@ export const userPaths = { 'All users': '/users', 'Add manually': '/users/new', 
 export const accountPaths = { 'Discover accounts': '/accounts', 'Add manually': '/accounts/new', 'Import from files': '/accounts/files', 'Import from directory': '/accounts/directory' };
 const pages = [
   ['Dashboard', '/dashboard', 'Dashboard'], ['Privileged accounts', '/accounts', 'Account'],
-  ['Users & groups', '/users', 'Users'], ['Smart Group', '/smart-groups/assets', 'Smart Group'], ['Teams', '/teams', 'Dashboard'], ['Integrations', '/connections', 'Connections'],
+  ['Users & groups', '/users', 'Users'], ['Smart Group', '/smart-groups/assets', 'Smart Group'], ['Integrations', '/connections', 'Connections'],
   ['Organizations', '/vendors', 'Vendors'], ['Audit logs', '/audit', 'Audit'],
   ['Active sessions', '/sessions', 'Sessions'], ['Reports', '/reports', 'Report'],
   ['Admin onboarding', '/admins', 'Admins'], ['Bulk admin import', '/admins/import', 'Bulk import'],

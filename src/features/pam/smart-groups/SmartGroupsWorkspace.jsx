@@ -1,20 +1,21 @@
 import DashboardRows from '../../../components/DashboardRows';
 import {useEffect,useState,useSyncExternalStore} from 'react';
-import {Plus,Search,Boxes,Users,Link2,ArrowLeft,ArrowUpRight,Copy,Trash2,Pencil,Eye,RefreshCw,Pause,Play,ShieldCheck,Clock3} from 'lucide-react';
+import {Plus,Search,Boxes,Users,Link2,ArrowLeft,ArrowUpRight,Copy,Trash2,Pencil,Eye,RefreshCw,Pause,Play,ShieldCheck,Clock3,FolderKanban} from 'lucide-react';
 import {Panel,Stats,Table,Badge,Empty} from '../../workspace/WorkspaceShell';
 import {workspaceApi,date} from '../../workspace/workspaceApi';
 import useModalFocus from '../../workspace/useModalFocus';
 import {navigateBrowser} from '../useBrowserRoute';
 import {GroupForm,AssignmentForm,blankGroup,groupDraft,blankAssignment,assignmentDraft,Field,Picker} from './SmartGroupForms';
 import {smartViews} from './SmartGroupNavigation';
+import LeadTaskGroups from './LeadTaskGroups';
 import './smart-groups.css';
 const base='/api/v1/admin/smart-groups';
 const subscribe=fn=>{window.addEventListener('popstate',fn);return()=>window.removeEventListener('popstate',fn);};
 const readable=value=>String(value||'').replaceAll('_',' ');
 function rulesSummary(a){const r=a.rules;return [a.deny?'Explicit Deny':r.approval==='none'?'No approval':readable(r.approval)+' approval',r.startHourUtc+'-'+r.endHourUtc+' UTC',r.officeOnly?'Office network':'Any network',r.requireRecording?'Screen recording required':'Command audit',r.reasonRequired?'Reason required':''].filter(Boolean).join(' / ');}
-export default function SmartGroupsWorkspace({token,profile,route,embedded=false}){
+export default function SmartGroupsWorkspace({token,profile,route,embedded=false,approvalsOnly=false,initialView='assets',onMyAssets}){
  const location=useSyncExternalStore(subscribe,()=>window.location.pathname+window.location.search);
- const [local,setLocal]=useState({smartView:'assets',smartId:null,smartAction:null});
+ const [local,setLocal]=useState({smartView:initialView,smartId:null,smartAction:null});
  const current=embedded?local:route||{smartView:'assets'};
  const {smartView:view='assets',smartId:id,smartAction:action}=current;
  const [data,setData]=useState(null),[detail,setDetail]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[mutationConflict,setMutationConflict]=useState(false),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0),[query,setQuery]=useState(''),[status,setStatus]=useState('all'),[modal,setModal]=useState(null),[note,setNote]=useState(''),[expiry,setExpiry]=useState(''),[terminate,setTerminate]=useState(true),[confirmed,setConfirmed]=useState(false),[detailTab,setDetailTab]=useState('members'),[trace,setTrace]=useState(null),[traceKey,setTraceKey]=useState(''),[tracePerson,setTracePerson]=useState(''),[memberIds,setMemberIds]=useState([]);
@@ -92,10 +93,35 @@ export default function SmartGroupsWorkspace({token,profile,route,embedded=false
   refresh();
  }
  const pageTitle=action==='new'?'Create '+(view==='assignments'?'assignment':type+' group'):action==='edit'?'Edit '+(selected?.name||'assignment'):id&&detail?detail.group.name:title;
- return <div className="smart-groups rw-stack">{embedded&&<div className="sg-embedded-nav">{smartViews.map(([key,label,Icon])=><button key={key} className="rw-action" aria-pressed={view===key} onClick={()=>go(key)}><Icon size={15}/>{label}</button>)}</div>}
- <header className="sg-header"><div><p className="sg-kicker">SMART GROUP / {view.toUpperCase()}</p><h1>{pageTitle}</h1>{!action&&!id&&<p>{view==='assets'?'Build asset baskets without changing access.':view==='users'?'Organize people by team or membership rules.':'One place to see who gets what, and under which rules.'}</p>}</div><div className="sg-actions">{(id||action)&&<button className="rw-action" onClick={()=>go(view)}><ArrowLeft size={14}/>Back</button>}{!id&&!action&&<><button className="rw-action" aria-label="Refresh Smart Groups" onClick={refresh} disabled={loading}><RefreshCw size={14}/></button>{!lead&&<button className="rw-action" disabled={!data} onClick={()=>{setTrace(null);setTraceKey('');setTracePerson('');setModal({type:'trace'});}}><Eye size={14}/>Who can reach what</button>}{!lead&&<button className="rw-action rw-primary" disabled={!data} onClick={()=>go(view,null,'new')}><Plus size={14}/>{view==='assignments'?'New assignment':'Create group'}</button>}</>}{id&&!action&&detail&&<><button className="rw-action" onClick={()=>go(view,id,'edit')} disabled={!canEdit(detail.group)}><Pencil size={13}/>Edit</button>{!lead&&<><button className="rw-action" onClick={()=>go(view,null,'new','?duplicate='+id)}><Copy size={13}/>Duplicate</button><button className="rw-action rw-primary" onClick={()=>go('assignments',null,'new','?'+(detail.group.kind==='asset'?'assetGroup':'userGroup')+'='+id)}><Link2 size={13}/>{detail.group.kind==='asset'?'Assign':'Give access'}</button><button className="rw-action" onClick={()=>removeDialog('group',detail.group)}><Trash2 size={13}/>Delete</button></>}</>}</div></header>
+ const approvalPanel = data && (
+  <Panel title="Requests and approval trail">
+   <DashboardRows rows={data.requests||[]} label="Approval requests">{pageRows=>
+    <Table columns={['Requester','Scope','Reason','Expires','Status','Review']} rows={pageRows.map(request=>{
+     const slot=lead?'lead':'admin';
+     const canReview=request.effectiveStatus==='pending'&&request.leadId!==profile?.id&&
+      (request.kind==='membership'?!lead:[slot,'both'].includes(request.payload.approval))&&
+      !request.decisions.some(decision=>decision.slot===slot);
+     const helpLabel={extension:'Access extension',remove:'Access removal review',keep:'Keep group access'}[request.payload.intent];
+     const scope=request.kind==='asset_help'||request.kind==='access_help'
+      ? [helpLabel||(request.kind==='asset_help'?'Request more assets':'Member access request'),request.assetName,request.groupName,request.requestedMember].filter(Boolean).join(' · ')
+      : request.assetName||request.groupName;
+     return [request.person||'Former member',scope,request.reason,date(request.expiresAt),
+      <Badge value={request.effectiveStatus}/>,canReview?<div className="sg-actions">
+       <button className="rw-action" onClick={()=>requestDecision(request,'approve')}>Approve</button>
+       <button className="rw-action" onClick={()=>requestDecision(request,'reject')}>Reject</button>
+      </div>:<button className="rw-action" onClick={()=>setModal({type:'trail',request})}>Trail</button>];
+    })} empty="No requests yet"/>
+   }</DashboardRows>
+  </Panel>
+ );
+ const embeddedViews=lead?[...smartViews,['mine','My Group',FolderKanban]]:smartViews;
+ return <div className="smart-groups rw-stack">{embedded&&!approvalsOnly&&<nav className="sg-embedded-nav" aria-label="Smart Groups">{embeddedViews.map(([key,label,Icon])=><button key={key} className="rw-action" aria-pressed={view===key} onClick={()=>go(key)}><Icon size={15}/>{label}</button>)}</nav>}
+ {lead&&view==='mine'?<><LeadTaskGroups token={token} revision={revision} onOpenSource={sourceId=>go('assets',sourceId)}/>
+   {onMyAssets&&<Panel title="Assigned access" action={<button className="rw-action" onClick={onMyAssets}>Open My asset<ArrowUpRight size={14}/></button>}/>}
+ </>:<>
+ {!approvalsOnly&&<header className="sg-header"><div><p className="sg-kicker">SMART GROUP / {view.toUpperCase()}</p><h1>{pageTitle}</h1>{!action&&!id&&<p>{view==='assets'?'Build asset baskets without changing access.':view==='users'?'Organize people by team or membership rules.':'One place to see who gets what, and under which rules.'}</p>}</div><div className="sg-actions">{(id||action)&&<button className="rw-action" onClick={()=>go(view)}><ArrowLeft size={14}/>Back</button>}{!id&&!action&&<><button className="rw-action" aria-label="Refresh Smart Groups" onClick={refresh} disabled={loading}><RefreshCw size={14}/></button>{!lead&&<button className="rw-action" disabled={!data} onClick={()=>{setTrace(null);setTraceKey('');setTracePerson('');setModal({type:'trace'});}}><Eye size={14}/>Who can reach what</button>}{!lead&&<button className="rw-action rw-primary" disabled={!data} onClick={()=>go(view,null,'new')}><Plus size={14}/>{view==='assignments'?'New assignment':'Create group'}</button>}</>}{id&&!action&&detail&&<><button className="rw-action" onClick={()=>go(view,id,'edit')} disabled={!canEdit(detail.group)}><Pencil size={13}/>Edit</button>{!lead&&<><button className="rw-action" onClick={()=>go(view,null,'new','?duplicate='+id)}><Copy size={13}/>Duplicate</button><button className="rw-action rw-primary" onClick={()=>go('assignments',null,'new','?'+(detail.group.kind==='asset'?'assetGroup':'userGroup')+'='+id)}><Link2 size={13}/>{detail.group.kind==='asset'?'Assign':'Give access'}</button><button className="rw-action" onClick={()=>removeDialog('group',detail.group)}><Trash2 size={13}/>Delete</button></>}</>}</div></header>}
  {error&&!modal&&!action&&<p role="alert" className="rw-message rw-error">{error}</p>}{notice&&<p role="status" className="rw-message">{notice}</p>}{loading&&<p role="status" className="rw-loading">Refreshing Smart Groups?</p>}
- {!data&&!loading?<Empty title="Smart Groups could not load" description="Check your connection and try again." action={<button className="rw-action" onClick={refresh}>Retry</button>}/>:data&&<>
+ {!data&&!loading?<Empty title="Smart Groups could not load" description="Check your connection and try again." action={<button className="rw-action" onClick={refresh}>Retry</button>}/>:data&&(approvalsOnly?approvalPanel:<>
  {action?((id&&!selected||view==='assignments'&&lead)?<Empty title="Record not available for editing" description="It may have been removed or is outside your scope."/>:view==='assignments'?<AssignmentForm key={location+id+action} initial={initialAssignment} data={data} busy={busy} error={error} onPreview={body=>preview('assignment',body)} onSave={(body,t)=>save('assignment',body,t)} onCancel={()=>go(view)}/>:<GroupForm currentId={id} key={location+id+action} initial={initialGroup} data={data} lead={lead} busy={busy} error={error} onPreview={body=>preview('group',body)} onSave={(body,t)=>save('group',body,t)} onCancel={()=>go(view)}/>):id&&view!=='assignments'?(detail&&<><div className="sg-detail-summary"><div><span>Membership</span><strong>{detail.group.mode}</strong></div><div><span>{detail.group.kind==='asset'?'Assets':'Members'}</span><strong>{detail.group.memberCount}</strong></div><div><span>Owner</span><strong>{detail.group.owner?.displayName||'Tenant Admin'}</strong></div><div><span>Next review</span><strong>{new Date(detail.group.reviewDueAt).toLocaleDateString()}</strong></div><Badge value={detail.group.status}/>{detail.group.reviewOverdue&&(!lead||detail.group.ownerLeadId===profile.id)&&<button className="rw-action" onClick={()=>requestReview(detail.group)}>Review now</button>}</div>{detail.group.description&&<p className="sg-description">{detail.group.description}</p>}<nav className="sg-detail-tabs" aria-label="Group details">{[['members',detail.group.kind==='asset'?'Assets':'Members'],['assignments','Assigned to'],['history','History']].map(([key,label])=><button key={key} role="tab" aria-selected={detailTab===key} onClick={()=>setDetailTab(key)}>{label}</button>)}</nav>{detailTab==='members'?<Panel title={detail.group.kind==='asset'?'Assets in this group':'Members of this group'} action={lead&&canEdit(detail.group)?<button className="rw-action" onClick={()=>{setNote('');setMemberIds([]);setModal({type:'membership',group:detail.group});}}>Request additions</button>:null}><Table columns={detail.group.kind==='asset'?['Asset','Type','Environment','Provider','Status']:['Member','Email','Department','Source','Status']} rows={detail.group.kind==='asset'?detail.resources.map(r=>[<strong>{r.name}</strong>,r.type,r.environment,r.provider,<Badge value={r.status}/>]):detail.members.map(u=>[<strong>{u.displayName}</strong>,u.email,u.department||'-',readable(u.authWay),<Badge value={u.status}/>])} empty="No members match this group"/></Panel>:detailTab==='assignments'?<Panel title="Assignments using this group"><Table columns={['Connected group or person','Access','Status']} rows={detail.group.assignedTo.map(a=>[a.name,a.level,<Badge value={a.status}/>])} empty="No access assignments"/></Panel>:<Panel title="Change history" description="Who changed this group, when, and what changed."><Table columns={['When','Actor','Event','Change']} rows={detail.history.map(event=>[date(event.createdAt),event.actorRole+' / '+event.actorId.slice(0,8),readable(event.event),<button className="rw-action" onClick={()=>setModal({type:'history',event})}>View details</button>])} empty="No changes recorded"/></Panel>}</>):<>
  <Stats items={[{label:'Asset Groups',value:groups.filter(g=>g.kind==='asset').length,detail:'Manual and automatic',icon:Boxes},{label:'User Groups',value:groups.filter(g=>g.kind==='user').length,detail:'People and nested groups',icon:Users},{label:'Assignments',value:assignments.filter(a=>a.effectiveStatus==='active').length,detail:'Currently active links',icon:Link2},{label:'Reviews due',value:overdue.length,detail:'90-day owner confirmation',icon:Clock3}]}/>
  {overdue.length>0&&<div className="sg-review-banner"><ShieldCheck size={18}/><span>{overdue.length} groups need owner review.</span>{overdue.filter(g=>!lead||g.ownerLeadId===profile.id).slice(0,3).map(g=><button className="rw-action" key={g.id} onClick={()=>requestReview(g)}>{g.name}</button>)}</div>}
@@ -115,31 +141,24 @@ export default function SmartGroupsWorkspace({token,profile,route,embedded=false
        : assignment.assetGroupName,
      <><strong>{assignment.targetName}</strong><small>{readable(assignment.targetKind)} / {assignment.peopleCount} {assignment.peopleCount===1?'person':'people'}</small></>,
      assignment.deny?<strong>Deny</strong>:<span className="capitalize">{assignment.level}</span>,
-     <span className="sg-rules" title={rulesSummary(assignment)}>{rulesSummary(assignment)}</span>,
+     <div className="sg-rules"><span>{rulesSummary(assignment)}</span>
+      {assignment.databasePolicy&&!Array.isArray(assignment.databasePolicy.databases)&&<details className="sg-provider-summary">
+       <summary>Database policies</summary>
+       {Object.entries(assignment.databasePolicy).map(([provider,policy])=><p key={provider}>
+        <strong>{provider==='mysql'?'MySQL':'MongoDB'}</strong> {policy.allDatabases?'All account-accessible databases':policy.databases.join(', ')}
+       </p>)}
+      </details>}
+     </div>,
      assignment.endsAt?date(assignment.endsAt):'Permanent',
      <Badge value={assignment.effectiveStatus}/>,
      assignmentActions(assignment),
     ])} empty={assignmentFiltersActive?'No assignments match these filters':'No access assignments yet'}/>
    }</DashboardRows>
   </Panel>
-  <Panel title="Requests and approval trail">
-   <DashboardRows rows={data.requests||[]} label="Approval requests">{pageRows=>
-    <Table columns={['Requester','Scope','Reason','Expires','Status','Review']} rows={pageRows.map(request=>{
-     const slot=lead?'lead':'admin';
-     const canReview=request.effectiveStatus==='pending'&&request.leadId!==profile?.id&&
-      (request.kind==='membership'?!lead:[slot,'both'].includes(request.payload.approval))&&
-      !request.decisions.some(decision=>decision.slot===slot);
-     return [request.person||'Former member',request.assetName||request.groupName,request.reason,date(request.expiresAt),
-      <Badge value={request.effectiveStatus}/>,canReview?<div className="sg-actions">
-       <button className="rw-action" onClick={()=>requestDecision(request,'approve')}>Approve</button>
-       <button className="rw-action" onClick={()=>requestDecision(request,'reject')}>Reject</button>
-      </div>:<button className="rw-action" onClick={()=>setModal({type:'trail',request})}>Trail</button>];
-    })} empty="No requests yet"/>
-   }</DashboardRows>
-  </Panel>
+  {approvalPanel}
  </div>:<Panel title={title} description={view==='assets'?'Asset Group = what. Rules live on assignments.':'User Group = who. Owners and reviews keep membership accountable.'}><Table columns={view==='assets'?['Group','Assets','Types','Assigned to','Status','Review']:['Group','Members','Team Lead','Asset Groups','Status','Review']} rows={filteredGroups.map(g=>[<button className="sg-name" onClick={()=>go(view,g.id)}><strong>{g.name}</strong><small>{g.mode}</small></button>,g.memberCount,view==='assets'?g.types.join(', '):g.owner?.displayName||'-',g.assignedTo.map(a=>a.name).filter(Boolean).slice(0,3).join(', ')||'Unassigned',<Badge value={g.status}/>,g.reviewOverdue?<button className="rw-action" disabled={lead&&g.ownerLeadId!==profile.id} onClick={()=>requestReview(g)}>Review due</button>:new Date(g.reviewDueAt).toLocaleDateString()])} empty={query?'No matching groups':'No groups created yet'}/></Panel>}
  </>}
- </>}
+ </>)}
  {modal&&<div className="rw-modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="smart-dialog" className={'rw-modal '+(modal.type==='trace'?'sg-wide-modal':'')}><div className="rw-panel-head"><h2 id="smart-dialog">{({remove:'Confirm access removal',status:modal.assignment?.status==='paused'?'Resume assignment':'Pause assignment',expiry:'Edit assignment expiry',review:'Confirm periodic review',decision:'Review access request',trace:'Who can reach what',history:'Audit event',trail:'Approval trail',membership:'Request member additions'})[modal.type]}</h2><button className="rw-action" disabled={busy} onClick={()=>setModal(null)}>Close</button></div>
  {modal.type==='remove'&&<div className="rw-form"><p><strong>{modal.impact.peopleCount} people</strong> are covered by the affected access paths. {modal.impact.assignmentCount} assignments are linked.</p><p>{modal.row.deny?'Revoking this deny rule can restore access through other eligible grants.':'Other valid grants may preserve access.'} This action is audited.</p><label className="sg-check"><input type="checkbox" checked={terminate} onChange={e=>setTerminate(e.target.checked)}/>Terminate affected live sessions</label><label className="sg-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I understand that access paths will be revoked</label><button className="rw-action rw-primary" disabled={busy||!confirmed} onClick={async()=>{if(await run(()=>api('/'+modal.kind+'/'+modal.row.id,'DELETE',{previewToken:modal.impact.previewToken,terminateSessions:terminate}))){setModal(null);if(modal.kind==='group'){go(view);setNotice('Group deleted. Access paths were revoked.');}refresh();}}}>{busy?'Removing...':modal.kind==='group'?'Delete group':'Revoke assignment'}</button></div>}
  {modal.assignment && <div className="sg-assignment-context"><strong>{modal.assignment.accountName||modal.assignment.assetGroupName}</strong><span>{modal.assignment.targetName} ? {modal.assignment.peopleCount} people</span></div>}
@@ -165,5 +184,5 @@ export default function SmartGroupsWorkspace({token,profile,route,embedded=false
   {mutationConflict&&<button className="rw-action mt-2" onClick={()=>{setError('');setModal(null);refresh();}}><RefreshCw size={14}/>Refresh assignments</button>}
  </div>}
  </section></div>}
- </div>;
+ </>}</div>;
 }
