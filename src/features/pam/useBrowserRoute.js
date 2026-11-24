@@ -5,7 +5,7 @@ const subscribe = callback => {
   return () => window.removeEventListener('popstate', callback);
 };
 export function navigateBrowser(path) {
-  if (window.location.pathname === path) return;
+  if (window.location.pathname + window.location.search + window.location.hash === path) return;
   window.history.pushState(null, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }

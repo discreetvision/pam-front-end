@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ClipboardCheck, Pencil } from 'lucide-react';
 import ApprovalDuration from './ApprovalDuration';
+import AwsRoleConnect from './AwsRoleConnect';
 import { workspaceApi } from '../../workspace/workspaceApi';
 import useModalFocus from '../../workspace/useModalFocus';
 import './smart-groups.css';
@@ -17,7 +18,7 @@ export default function SmartResourceActions({ resource, token, onRefresh, lead 
   useModalFocus(!!mode, close, busy);
   if (!smart) return null;
 
-  const approval = lead && smart.approval !== 'none' && !['approved', 'not_required'].includes(smart.approvalState);
+  const approval = (lead || resource.awsRole) && smart.approval !== 'none' && !['approved', 'not_required'].includes(smart.approvalState);
   const requesting = mode === 'request';
   const maxMinutes = smart.approvalMinutes ?? 60;
   function open(value) {
@@ -47,6 +48,7 @@ export default function SmartResourceActions({ resource, token, onRefresh, lead 
 
   return <>
     <div className="sg-resource-actions">
+      {resource.awsRole && <AwsRoleConnect {...{resource,token,root}}/>}
       {approval && <button className="rw-action" disabled={smart.approvalState === 'pending'} onClick={() => open('request')}><ClipboardCheck size={13}/>{smart.approvalState === 'pending' ? 'Approval pending' : 'Request approval'}</button>}
       {!lead && smart.canManage && <button className="rw-action" onClick={() => open('manage')}><Pencil size={13}/>Rename</button>}
     </div>

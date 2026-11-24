@@ -69,8 +69,8 @@ export default function LeadAssetDetails({
             </dl>
             {assigned && <div className="lead-asset-card-actions">
               <SmartResourceActions lead resource={assigned} token={token} onRefresh={onRefresh}/>
-              <button className="rw-action rw-primary" disabled={!assigned.supported || !assigned.accessPolicy?.enabled}
-                onClick={() => onConnect(assigned)}>Connect</button>
+              {!assigned.awsRole && <button className="rw-action rw-primary" disabled={!assigned.supported || !assigned.accessPolicy?.enabled}
+                onClick={() => onConnect(assigned)}>Connect</button>}
             </div>}
           </article>;
         })}

@@ -7,7 +7,7 @@ const sections = [['connections', 'Connections', Cable], ['assets', 'Assets', Mo
 
 export default function ConnectionNavigation({ onNavigate }) {
   const route = useBrowserRoute();
-  const view = route.consoleSessionId ? 'sessions' : route.connectionView;
+  const view = route.consoleSessionId ? 'sessions' : route.connectionView === 'aws' ? 'assets' : route.connectionView;
   return <nav className="connection-nav" aria-label="Connections sections">{sections.map(([key, label, Icon], index) => <a key={key} href={connectionPaths[key]} aria-current={view === key ? 'page' : undefined} style={{ '--nav-tone': ['#38bdf8', '#a78bfa', '#fbbf24', '#34d399', '#fb7185', '#22d3ee'][index] }} onClick={event => {
     if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
       event.preventDefault(); navigateBrowser(connectionPaths[key]); onNavigate?.();

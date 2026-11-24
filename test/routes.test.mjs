@@ -54,3 +54,12 @@ test('shared SQL console URLs restore Connections navigation and the session ID'
   assert.equal(route.top, 'Connections');
   assert.equal(route.consoleSessionId, id);
 });
+
+test('a saved AWS asset deep link opens Connections for that broker account', () => {
+  const id = '01234567-89ab-4cde-8fab-0123456789ab';
+  const route = resolveRoute(connectionPaths.aws + '/' + id);
+  assert.equal(route.connectionView, 'aws');
+  assert.equal(route.awsAccountId, id);
+  assert.equal(route.top, 'Connections');
+  assert.equal(resolveRoute(connectionPaths.aws + '/invalid').found, false);
+});

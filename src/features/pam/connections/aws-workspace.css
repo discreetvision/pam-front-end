@@ -1,0 +1,23 @@
+.aws-workspace { min-width: 0; }
+.aws-workspace-header { padding: 16px 0 20px; }
+.aws-profile-card { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 16px; border: 1px solid var(--app-border); border-radius: 12px; box-shadow: 0 8px 20px -17px #155968; }
+.aws-profile-heading, .aws-profile-actions { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.aws-profile-actions { justify-content: flex-start; }
+.aws-profile-heading h3 { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.aws-profile-heading p, .aws-profile-details { font-size: 12px; }
+.aws-profile-heading p { margin-top: 3px; overflow-wrap: anywhere; }
+.aws-profile-state { display: inline-flex; gap: 5px; align-items: center; padding: 5px 8px; border-radius: 6px; border: 1px solid #d1c098; font-size: 11px; font-weight: 650; }
+.aws-profile-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px 0; border-block: 1px solid var(--app-border); }
+.aws-profile-details dd { display: flex; min-width: 0; align-items: center; gap: 4px; margin-top: 3px; overflow-wrap: anywhere; font-weight: 600; }
+.aws-profile-details svg { flex: none; }
+.aws-role-details summary { cursor: pointer; font-size: 12px; font-weight: 650; }
+.aws-role-details > p, .aws-role-details > button { margin-top: 9px; }
+
+@layer ivoryOverrides {
+  #root .aws-profile-card .aws-profile-state { color: #70431c !important; background: #fff1d6 !important; }
+  #root .aws-profile-card[data-state="active"] .aws-profile-state { color: #225f42 !important; background: #def1e3 !important; border-color: #a9d1b5 !important; }
+  #root .aws-profile-card[data-state="paused"] .aws-profile-state { color: #873b34 !important; background: #fae9e3 !important; border-color: #e4b9ac !important; }
+}
+@media (max-width: 520px) {
+  .aws-profile-actions .rw-action { flex: 1 1 auto; justify-content: center; }
+}
