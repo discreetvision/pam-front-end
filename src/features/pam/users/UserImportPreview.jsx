@@ -7,9 +7,10 @@ import { RowIssues } from './UserImportDialogs';
 
 export default function UserImportPreview({ preview, busy, onImport, onDismiss, onReport, onValidation }) {
   const ready = preview.rows.filter(r => r.valid && !r.duplicate);
-  const [selected, setSelected] = useState([]), [page, setPage] = useState(1);
+  const [selected, setSelected] = useState(() => preview.source === 'file' ? ready.map(row => row.id) : []), [page, setPage] = useState(1);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  const fileImport = preview.source === 'file';
   const expired = now >= new Date(preview.expiresAt).getTime();
   const [issueRow, setIssueRow] = useState(null), [filter, setFilter] = useState('all');
   const filteredRows = filter === 'issues' ? preview.rows.filter(row => !row.valid || row.duplicate) : preview.rows;
@@ -22,6 +23,7 @@ export default function UserImportPreview({ preview, busy, onImport, onDismiss, 
     <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 px-5 py-3">
       <label className="flex items-center gap-2 text-xs font-medium text-slate-600"><input type="checkbox" disabled={busy || expired || !ready.length} checked={ready.length > 0 && selected.length === ready.length} onChange={e => setSelected(e.target.checked ? ready.map(r => r.id) : [])}/> Select all ready users</label>
       <p className="text-xs text-slate-500">{selected.length} selected · Preview expires {new Date(preview.expiresAt).toLocaleTimeString()}</p>
+      {fileImport && <button className={primary} disabled={busy || expired || !selected.length} onClick={() => onImport(preview.id, selected)}>Set temporary passwords</button>}
     </div>
     <div className="flex items-center gap-2 border-t border-slate-100 px-5 py-3">{['all', 'issues'].map(value => <button key={value} aria-pressed={filter === value} className={filter === value ? primary : secondary} onClick={() => { setFilter(value); setPage(1); }}>{value === 'all' ? 'All rows' : 'Only issues'}</button>)}</div>
     {expired && <p role="alert" className="bg-amber-50 px-5 py-3 text-xs text-amber-800">Preview expired. Upload the file again.</p>}
@@ -31,8 +33,8 @@ export default function UserImportPreview({ preview, busy, onImport, onDismiss, 
       <td className="p-3 text-slate-600">{row.profile.username || '-'}<span className="mt-1 block text-[10px] text-slate-400">{row.profile.role || 'user'}</span></td><td className="p-3 text-slate-500">{row.profile.department || '—'}<span className="mt-1 block">{row.profile.location || '—'}</span></td>
       <td className="max-w-xs p-3">{row.valid && !row.duplicate ? <span className="inline-flex items-center gap-1 text-emerald-700"><CheckCircle2 size={14}/> Ready</span> : <button type="button" aria-label={'View validation for row '+row.rowNumber} onClick={() => setIssueRow(row)} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-100 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"><AlertCircle size={14}/>{row.duplicate ? 'Duplicate' : (row.fieldErrors?.length || row.errors.length)+' field issues'}<span className="ml-1 underline underline-offset-2">View</span></button>}</td>
     </tr>)}</tbody></table>{!filteredRows.length && <p className="p-10 text-center text-sm text-slate-500">No rows match this filter.</p>}</div>
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4"><div className="flex items-center gap-2"><button disabled={page === 1} onClick={() => setPage(p => p - 1)} className={secondary}>Previous</button><span className="text-xs text-slate-500">{page} / {Math.max(1, Math.ceil(filteredRows.length / 25))}</span><button disabled={page * 25 >= filteredRows.length} onClick={() => setPage(p => p + 1)} className={secondary}>Next</button></div><button className={primary} disabled={busy || expired || !selected.length} onClick={() => onImport(preview.id, selected)}>{busy ? 'Importing…' : `Import ${selected.length || ''} selected users`}</button></div>
-    <p className="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs leading-5 text-slate-500">File users await a temporary password. Directory users keep source authentication. MFA is required.</p>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4"><div className="flex items-center gap-2"><button disabled={page === 1} onClick={() => setPage(p => p - 1)} className={secondary}>Previous</button><span className="text-xs text-slate-500">{page} / {Math.max(1, Math.ceil(filteredRows.length / 25))}</span><button disabled={page * 25 >= filteredRows.length} onClick={() => setPage(p => p + 1)} className={secondary}>Next</button></div>{!fileImport && <button className={primary} disabled={busy || expired || !selected.length} onClick={() => onImport(preview.id, selected)}>{busy ? 'Importing…' : `Import ${selected.length || ''} selected users`}</button>}</div>
+    <p className="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs leading-5 text-slate-500">{preview.source === 'file' ? 'Set temporary passwords in the next step. MFA is required at sign-in.' : 'Directory users keep source authentication. MFA is required.'}</p>
     {issueRow && <RowIssues row={issueRow} onClose={() => setIssueRow(null)}/>}
   </section>;
 }

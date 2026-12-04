@@ -5,6 +5,7 @@ import { clearStoredSession, readStoredSession, writeStoredSession } from "../fe
 import { adminAuthApi } from "../features/auth/adminAuthApi";
 import { AdminInvitationPage } from "../features/auth/AdminInvitationPage";
 import SolutionFooter from "../components/SolutionFooter";
+import { pagePath } from "../features/pam/routes.mjs";
 const TeamLeadWorkspace = lazy(() => import('../features/workspace/TeamLeadWorkspace'));
 import UserPortal from '../features/user/UserPortal';
 
@@ -12,6 +13,7 @@ export default function App() {
   const [session, setSession] = useState(() => readStoredSession());
   const [profile, setProfile] = useState(null);
   const [userVerification, setUserVerification] = useState(null);
+  const [signInFeedback, setSignInFeedback] = useState({});
   const invitationRoute = window.location.pathname === "/admin/invitation";
   const userRoute = window.location.pathname === '/user' || window.location.pathname.startsWith('/user/');
   const invitationToken = new URLSearchParams(window.location.search).get("token") || "";
@@ -44,9 +46,8 @@ export default function App() {
   }, [session?.token, userRoute]);
 
   const handleAuthenticated = (nextSession) => {
-    if (userRoute || new URLSearchParams(window.location.search).has("role")) {
-      window.history.replaceState(null, "", "/");
-    }
+    setSignInFeedback({});
+    window.history.replaceState(null, "", pagePath("Dashboard"));
     setProfile(null);
     const safeSession = {
       token: nextSession.token,
@@ -58,14 +59,24 @@ export default function App() {
     setSession(safeSession);
   };
 
-  const handleLogout = () => {
-    if (session?.token) adminAuthApi.logout(session.token).catch(() => {});
+  const handleLogout = async () => {
+    const token = session?.token;
+    if (!token) return;
+    setSignInFeedback({});
     clearStoredSession();
     setSession(null);
     setProfile(null);
+    try {
+      await adminAuthApi.logout(token);
+      setSignInFeedback({ message: "You signed out successfully." });
+    } catch (error) {
+      setSignInFeedback(error.status === 401
+        ? { message: "Your session has ended." }
+        : { error: "You signed out on this device. PAM couldn’t confirm that the server session closed." });
+    }
   };
 
-  const renderSignIn = (error) => <AdminAuthPage onAuthenticated={handleAuthenticated} onUserVerification={setUserVerification} initialError={error}/>;
+  const renderSignIn = (error, message) => <AdminAuthPage onAuthenticated={handleAuthenticated} onUserVerification={setUserVerification} initialError={error || signInFeedback.error} initialMessage={message || signInFeedback.message}/>;
   if (userRoute || userVerification) {
     return <UserPortal pending={userVerification} onVerificationEnd={() => setUserVerification(null)} renderSignIn={renderSignIn}/>;
   }

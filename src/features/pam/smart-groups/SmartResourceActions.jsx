@@ -32,11 +32,12 @@ export default function SmartResourceActions({ resource, token, onRefresh, lead 
   const root = lead ? '/api/v1/admin/smart-groups/runtime' : '/api/v1/user/smart-groups';
   async function submit(event) {
     event.preventDefault();
+    const ticket = String(new FormData(event.currentTarget).get('ticket') || '').trim();
     setBusy(true);
     setError('');
     try {
       if (requesting) {
-        await workspaceApi(root + '/requests', token, 'POST', {grantId: resource.id, reason, durationMinutes: Number(minutes)});
+        await workspaceApi(root + '/requests', token, 'POST', {grantId: resource.id, reason, durationMinutes: Number(minutes), ...(ticket ? {ticket} : {})});
       } else {
         await workspaceApi(root + '/manage/' + resource.id, token, 'PATCH', {name, reason});
       }
@@ -63,6 +64,7 @@ export default function SmartResourceActions({ resource, token, onRefresh, lead 
           {requesting ? <>
             <p>{smart.approval === 'both' ? 'Team Lead and Admin' : smart.approval === 'lead' ? 'Team Lead' : 'Admin'} review. Access starts after final approval.</p>
             <ApprovalDuration {...{maxMinutes,minutes,setMinutes,busy}}/>
+            <label>Ticket ID (optional)<input name="ticket" maxLength={100} disabled={busy}/></label>
           </> : <label>Display name<input required minLength={2} maxLength={120} value={name} onChange={event => setName(event.target.value)}/></label>}
           <label>Business reason<textarea autoFocus required minLength={10} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)}/></label>
           {error && <p className="rw-message rw-error" role="alert">{error}</p>}

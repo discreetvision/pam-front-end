@@ -1,4 +1,6 @@
-export const connectionPaths = { connections: "/connections", aws: "/connections/aws", assets: "/connections/assets", accounts: "/connections/account-assignments", users: "/connections/user-assignments", sessions: "/connections/sessions" };
+import { isSafeAppPath } from '../../app/appPath.mjs';
+
+export const connectionPaths = { connections: "/connections", aws: "/connections/aws", assets: "/connections/assets", sessions: "/connections/sessions" };
 export const awsConnectionPath = accountId => accountId ? connectionPaths.aws + '/' + encodeURIComponent(accountId) : connectionPaths.aws;
 export const userPaths = { 'All users': '/users', 'Add manually': '/users/new', 'Import from file': '/users/files', 'From directory': '/users/active-directory', 'Login monitoring': '/users/login-activity', 'Import history': '/users/files/history' };
 export const accountPaths = { 'Discover accounts': '/accounts', 'Add manually': '/accounts/new', 'Import from files': '/accounts/files', 'Import from directory': '/accounts/directory' };
@@ -6,18 +8,44 @@ const pages = [
   ['Dashboard', '/dashboard', 'Dashboard'], ['Privileged accounts', '/accounts', 'Account'],
   ['Users & groups', '/users', 'Users'], ['Smart Group', '/smart-groups/assets', 'Smart Group'], ['Integrations', '/connections', 'Connections'],
   ['Organizations', '/vendors', 'Vendors'], ['Audit logs', '/audit', 'Audit'],
-  ['Active sessions', '/sessions', 'Sessions'], ['Reports', '/reports', 'Report'],
+  ['Reports', '/reports', 'Report'],
   ['Admin onboarding', '/admins', 'Admins'], ['Bulk admin import', '/admins/import', 'Bulk import'],
   ['PAM', '/pam', 'Dashboard'], ['Cloud Asset', '/cloud-assets', 'Dashboard'],
   ['Risk Analysis', '/risk-analysis', 'Dashboard'], ['Vendor Access', '/vendor-access', 'Dashboard'],
   ['EPM', '/epm', 'Dashboard'], ['Customer organizations', '/organizations', 'Admins'],
   ['Admin audit', '/admins/audit', 'Audit'], ['Security settings', '/settings/security', 'Dashboard'],
+  ['Vault Security', '/settings/vault-security', 'Dashboard'],
   ...['Departments', 'Identity providers', 'Access requests', 'Roles & policies', 'Approval workflows', 'Access reviews', 'Assets', 'Credential vault', 'Password rotation', 'Session recordings', 'MFA policies', 'System settings'].map(page => [page, '/' + page.toLowerCase().replaceAll(' & ', '-').replaceAll(' ', '-'), 'Dashboard']),
 ];
-export function pagePath(page) { return pages.find(row => row[0] === page)?.[1] || '/dashboard'; }
+export function pagePath(page) { return page === 'Active sessions' ? connectionPaths.sessions : pages.find(row => row[0] === page)?.[1] || '/dashboard'; }
+
+export const platformNavigation = [
+  { page: 'Dashboard', label: 'Dashboard' },
+  { page: 'Customer organizations', label: 'Tenants' },
+  { page: 'Admin onboarding', label: 'Tenant administrators' },
+  { page: 'Admin audit', label: 'Platform audit' },
+  { page: 'Reports', label: 'Platform reports' },
+  { page: 'Security settings', label: 'My security' },
+];
+
+export function isPlatformPage(page) {
+  return platformNavigation.some(item => item.page === page);
+}
+
+export function platformRedirect(route) {
+  return route.found && isPlatformPage(route.page) ? null : pagePath('Dashboard');
+}
+
+export const tenantDetailPath = id => `${pagePath('Customer organizations')}/${encodeURIComponent(id)}`;
+
 export function resolveRoute(pathname) {
-  let path = pathname.replace(/\/+$/, '') || '/';
+  const valid = isSafeAppPath(pathname);
+  let path = valid ? pathname.replace(/\/+$/, '') || '/' : '';
+  const tenantId = path.match(/^\/organizations\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i)?.[1];
+  if (tenantId) return { ...resolveRoute(pagePath('Customer organizations')), tenantId };
+  if (path === "/sessions") path = connectionPaths.sessions;
   if (path === "/connections/groups") path = "/connections/assets";
+  if (["/connections/account-assignments", "/connections/user-assignments"].includes(path)) path = "/smart-groups/assignments";
   const smartRoute = path.match(/^\/smart-groups(?:\/(assets|users|assignments))?(?:\/(new|[a-f0-9-]{36}))?(?:\/(edit))?$/i);
   const awsRoute = path.match(/^\/connections\/aws\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i);
   const connectionView = awsRoute ? 'aws' : Object.keys(connectionPaths).find(key => connectionPaths[key] === path);

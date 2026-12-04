@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Cloud, Copy, ExternalLink } from 'lucide-react';
 import { workspaceApi } from '../../workspace/workspaceApi';
 import { Modal } from '../users/UserImportDialogs';
+import { connectionLocation } from '../../workspace/browserLocation';
 
 export default function AwsRoleConnect({ resource, token, root, endpoint, onIssued }) {
   const [open, setOpen] = useState(false);
@@ -24,10 +25,11 @@ export default function AwsRoleConnect({ resource, token, root, endpoint, onIssu
   }
   async function connect(event) {
     event.preventDefault();
+    const mode = event.nativeEvent.submitter?.value || 'console';
     setBusy(true); setError(''); setResult(null); setCopied(false);
     try {
       setResult(await workspaceApi(endpoint || root + '/aws/' + resource.id + '/connect', token, 'POST',
-        { reason, mode: event.nativeEvent.submitter?.value || 'console' }));
+        { reason, mode, ...await connectionLocation(resource) }));
       onIssued?.();
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
@@ -44,6 +46,7 @@ export default function AwsRoleConnect({ resource, token, root, endpoint, onIssu
     {open && <Modal title={role.name + ' access'} subtitle={'AWS account ' + role.accountId} onClose={close}>
       <form className="rw-form" onSubmit={connect}>
         <p>Session duration up to {role.minutes} minutes.</p>
+        {smart.locationRequired && <p>Connecting requires your current location.</p>}
         <label>Business reason or ticket<textarea minLength={10} maxLength={1000} required value={reason}
           onChange={event => setReason(event.target.value)} disabled={busy}/></label>
         {error && <p className="rw-message rw-error" role="alert">{error}</p>}

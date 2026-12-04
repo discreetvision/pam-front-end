@@ -1,4 +1,4 @@
-@layer ivoryOverrides;
+@layer pamPalette, ivoryOverrides;
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 
@@ -64,6 +64,83 @@
 .pam-workspace .pam-content-panel {
   border-color: #d9e1ec;
   box-shadow: 0 12px 36px rgb(15 23 42 / 5%);
+}
+
+.platform-workspace {
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+.platform-nav {
+  display: flex;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+}
+
+.platform-nav-sidebar {
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.platform-nav-link {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 8px 10px;
+  color: #cbd5e1;
+  text-decoration: none;
+}
+
+.platform-nav-link svg { flex-shrink: 0; }
+.platform-nav-link:hover { background: #24344d; color: #fff; }
+.platform-nav-link:focus-visible { outline: 2px solid #67d0d4; outline-offset: 2px; }
+
+.platform-nav-link[aria-current='page'] {
+  border-color: #377b86;
+  background: #155968;
+  color: #fff;
+  font-weight: 650;
+  box-shadow: inset 2px 0 #7cdae0, 0 3px 10px rgb(4 22 33 / 20%);
+}
+
+.platform-nav-mobile {
+  margin-bottom: 12px;
+  overflow-x: auto;
+  padding: 4px;
+  border: 1px solid #d9e1ec;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.platform-nav-mobile .platform-nav-link { white-space: nowrap; color: #465668; }
+.platform-nav-mobile .platform-nav-link:hover { background: #edf5f6; color: #155968; }
+.platform-nav-mobile .platform-nav-link[aria-current='page'] { background: #155968; color: #fff; box-shadow: none; }
+
+@media (min-width: 768px) {
+  .platform-nav-mobile { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .platform-nav-link {
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease;
+  }
+
+  .platform-nav-sidebar .platform-nav-link:hover { transform: translateX(2px); }
+
+  .platform-panel-enter {
+    animation: platform-panel-in 160ms ease-out;
+  }
+
+  @keyframes platform-panel-in {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 
 .pam-workspace .auth-input {
@@ -341,44 +418,86 @@
   background-color: rgba(250, 248, 243, 0.94) !important;
 }
 
-/* Exact ivory palette. The first layer gives these explicit overrides priority
-   over Tailwind important utilities, including lazy-loaded console styles. */
-@layer ivoryOverrides {
-  :root { --app-canvas:#fffff0; --app-ink:#18181b; --app-subtle:#e4e4e7; --app-border:#d4d4d8; color-scheme:light; }
-  html,body,#root { background:#fffff0 !important; color:#18181b !important; }
-  #root,#root * { color:#18181b !important; }
-  #root :is(main,section,article,header,aside,nav,footer,dialog,fieldset,table,thead,tbody,tr,th,td,input,select,textarea,pre,[role="dialog"],[role="alertdialog"],[class*="bg-"],[class*="card"],[class*="panel"],[class*="toolbar"],[class*="workspace"],[class*="terminal"],[class*="sidebar"],[class*="surface"],.pam-overview,.po-hero,.po-switch,.connection-header,.connection-account-identity,.connection-assigned-destination,.connection-protocol-grid > button,.connection-session-summary > div,.auth-grid):not(.fixed.inset-0):not(:where(.user-terminal, .user-terminal *, .user-terminal__input)) {
-    background-color:#fffff0 !important;
-    background-image:none !important;
+/* Keep the palette above component overrides, including lazy-loaded styles. */
+@layer pamPalette {
+  :root {
+    --app-canvas: #fffff0;
+    --app-ink: #18181b;
+    --app-subtle: #e4e4e7;
+    --app-border: #d4d4d8;
+    --app-selection: #2563eb;
+    --app-selected-text: #ffffff;
+    --app-emerald: #059669;
+    --app-amber: #d97706;
+    --app-cyan: #0891b2;
+    color-scheme: light;
   }
-  #root :is(.bg-slate-800,.bg-zinc-800,.bg-gray-800,.bg-neutral-800,.bg-stone-800,[class~="hover:bg-slate-800"]:hover,[class~="hover:bg-zinc-800"]:hover) { background-color:#e4e4e7 !important; background-image:none !important; }
-  #root :is(input,select,textarea) { border-color:#d4d4d8 !important; }
-  #root :is(input,textarea)::placeholder { color:#18181b !important; opacity:.6; }
-  #root :is(button,button:hover,button:focus,button:active) {
-    background:#fffff0 !important;
-    color:#18181b !important;
-    border:1px solid #d4d4d8 !important;
-    box-shadow:none !important;
+  html, body, #root { background: var(--app-canvas) !important; }
+  #root, #root * {
+    color: var(--app-ink) !important;
+    border-color: var(--app-border) !important;
+  }
+  #root, #root * { background-image: none !important; }
+  #root :is(main,section,article,header,aside,nav,footer,dialog,fieldset,table,thead,tbody,tr,th,td,input,select,textarea,pre,[role="dialog"],[role="alertdialog"],[class*="bg-"],[class*="card"],[class*="panel"],[class*="toolbar"],[class*="workspace"],[class*="terminal"],[class*="sidebar"],[class*="surface"],.pam-overview,.po-hero,.po-switch,.connection-account-identity,.connection-assigned-destination,.connection-session-summary > div,.auth-page,.auth-grid,.auth-sign-in-card,.platform-metric,.rw-stat,.lead-metric,.admin-db-editor-footer):not(:where(.fixed.inset-0, button)) {
+    background-color: var(--app-canvas) !important;
+  }
+  #root :is(
+    .pam-dashboard, .admin-db-editor, .admin-db-results, .admin-db-alert, .admin-db-command-preview,
+    .user-terminal__title, .user-terminal__log, .connection-native-screen, .connection-section,
+    .connection-stat, .connection-empty, .connection-table, .asset-activity,
+    .connection-session-details > div, .db-console-toolbar > div:first-child,
+    .access-overview-metric, .lead-overview, .lead-overview-link, .aws-profile-state,
+    .report-chart, .report-results, .report-job-status, .se-report-preview, .se-metric,
+    .audit-header, .audit-results-heading, .audit-integrity, .sg-warning,
+    .up-session-countdown, .asset-session-status, .po-error, .po-event-icon
+  ) {
+    background-color: var(--app-canvas) !important;
+  }
+  #root :is(
+    .bg-slate-800, .bg-gray-800, .bg-zinc-800, .bg-neutral-800, .bg-stone-800,
+    .bg-red-800, .bg-orange-800, .bg-amber-800, .bg-yellow-800, .bg-lime-800,
+    .bg-green-800, .bg-emerald-800, .bg-teal-800, .bg-cyan-800, .bg-sky-800,
+    .bg-blue-800, .bg-indigo-800, .bg-violet-800, .bg-purple-800, .bg-fuchsia-800, .bg-pink-800, .bg-rose-800,
+    [class~="hover:bg-slate-800"]:hover, [class~="hover:bg-zinc-800"]:hover, [class~="hover:bg-rose-800"]:hover
+  ):not(button) {
+    background-color: var(--app-subtle) !important;
+  }
+  #root :is(.report-bar, .se-bar-track, .report-time-bars span[data-empty="true"]) {
+    background-color: var(--app-subtle) !important;
+  }
+  #root :is(.report-bar span, .se-bar-track > span, .report-time-bars span:not([data-empty="true"])) {
+    background-color: var(--app-cyan) !important;
+  }
+  #root :is(input, textarea) {
+    accent-color: var(--app-ink) !important;
+    caret-color: var(--app-ink) !important;
+  }
+  #root :is(input,textarea)::placeholder { color: var(--app-ink) !important; }
+  #root :is(button, button:hover, button:focus, button:active) {
+    background: var(--app-canvas) !important;
+    border: 1px solid var(--app-border) !important;
   }
   #root :is(button[class*="bg-red-600"],button.font-bold,button[class*="!bg-"],button.auth-primary,button.rw-primary,button[aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.selected,button.is-active) {
-    background:#fffff0 !important;
-    color:#18181b !important;
-    border-color:#18181b !important;
-    font-weight:700 !important;
+    border-color: var(--app-ink) !important;
+    font-weight: 700 !important;
   }
-  #root :is(a[aria-current="page"],.connection-nav a[aria-current]) { background:#fffff0 !important; border:1px solid #18181b !important; color:#18181b !important; font-weight:700 !important; box-shadow:inset 3px 0 #18181b !important; }
-  #root :is(.connection-nav a:hover,.connection-nav a:focus) { color:#18181b !important; background:#fffff0 !important; }
-  #root :is([class*="text-emerald-"],[class*="text-emerald-"] *) { color:#059669 !important; }
-  #root :is([class*="text-amber-"],[class*="text-amber-"] *) { color:#d97706 !important; }
-  #root :is([class*="text-cyan-"],[class*="text-cyan-"] *) { color:#0891b2 !important; }
-  #root button,#root button[class],#root button *,#root button [class] { color:#18181b !important; }
-  #root svg text { fill:#18181b !important; }
-  #root :is(button,a,input,select,textarea):focus-visible { outline:2px solid #18181b !important; outline-offset:3px !important; }
-  * { scrollbar-color:#d4d4d8 #fffff0; }
+  #root :is(a[aria-current="page"], .connection-nav a[aria-current]) {
+    background: var(--app-canvas) !important;
+    border: 1px solid var(--app-ink) !important;
+    font-weight: 700 !important;
+  }
+  #root :is(nav a:hover, nav a:focus, .connection-nav a:hover, .connection-nav a:focus) { background: var(--app-canvas) !important; }
+  #root :is([class^="text-emerald-"], [class*=" text-emerald-"], [class^="text-emerald-"] *, [class*=" text-emerald-"] *) { color: var(--app-emerald) !important; }
+  #root :is([class^="text-amber-"], [class*=" text-amber-"], [class^="text-amber-"] *, [class*=" text-amber-"] *) { color: var(--app-amber) !important; }
+  #root :is([class^="text-cyan-"], [class*=" text-cyan-"], [class^="text-cyan-"] *, [class*=" text-cyan-"] *) { color: var(--app-cyan) !important; }
+  #root button:is(*, [class]), #root button :is(*, [class]) { color: var(--app-ink) !important; }
+  #root svg text { fill: var(--app-ink) !important; }
+  #root :is(button,a,input,select,textarea):focus-visible { outline:2px solid var(--app-ink) !important; outline-offset:3px !important; }
+  * { scrollbar-color: var(--app-border) var(--app-canvas) !important; }
   ::-webkit-scrollbar { width:9px; height:9px; }
-  ::-webkit-scrollbar-track { background:#fffff0 !important; }
-  ::-webkit-scrollbar-thumb { background:#d4d4d8 !important; border:2px solid #fffff0; border-radius:8px; }
-  ::selection,#root *::selection { background:#2563eb !important; color:#ffffff !important; }
+  *::-webkit-scrollbar-track { background: var(--app-canvas) !important; }
+  *::-webkit-scrollbar-thumb { background: var(--app-border) !important; border:2px solid var(--app-canvas) !important; border-radius:8px; }
+  ::selection,#root *::selection { background: var(--app-selection) !important; color: var(--app-selected-text) !important; }
 }
 
 /* Ivory tabs have depth while actions keep their existing flat treatment. */

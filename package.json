@@ -10,6 +10,7 @@
     "test:user-routing": "node test/user-routing.test.mjs"
   },
   "dependencies": {
+    "guacamole-common-js": "1.6.0",
     "lucide-react": "^0.469.0",
     "mysql2": "^3.24.6",
     "react": "^19.0.0",

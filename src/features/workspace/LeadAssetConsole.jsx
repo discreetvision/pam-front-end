@@ -3,7 +3,9 @@ import { Globe, Play, RefreshCw, Terminal, Unplug } from 'lucide-react';
 import OperationProgress from '../../components/OperationProgress';
 import UserTerminal from '../user/UserTerminal';
 import SessionCountdown from '../user/SessionCountdown';
+import ShareSessionVideo from './ShareSessionVideo';
 import { Panel, Table } from './WorkspaceShell';
+import { connectionLocation, sessionLocation } from './browserLocation';
 import './lead-assets.css';
 
 const defaultCommand = session => session?.provider === 'mongodb' ? '{"find":"collection","filter":{}}'
@@ -19,12 +21,13 @@ function QueryResult({ result }) {
   </div>;
 }
 
-export default function LeadAssetConsole({ resource, resourceName, mode, initialSession, api, onRefresh }) {
+export default function LeadAssetConsole({ resource, resourceName, mode, initialSession, api, token, onRefresh }) {
   const accounts = resource?.accounts || [];
+  const ssh = resource?.asset.protocol === 'SSH';
   const accountPolicy = account => account && (resource?.accessPolicies
     ? resource.accessPolicies[account.platform.toLowerCase()] : resource?.accessPolicy);
   const [accountId, setAccountId] = useState(initialSession?.accountId ||
-    accounts.find(account => accountPolicy(account)?.enabled && accountPolicy(account)?.modes?.includes(mode))?.id || '');
+    accounts.find(account => ssh || (accountPolicy(account)?.enabled && accountPolicy(account)?.modes?.includes(mode)))?.id || '');
   const [session, setSession] = useState(initialSession);
   const [database, setDatabase] = useState(initialSession?.databaseName || '');
   const [reason, setReason] = useState('');
@@ -40,7 +43,8 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
   const policy = accountPolicy(account);
   const terminal = mode === 'terminal';
   const mysqlTerminal = terminal && account?.platform.toLowerCase() === 'mysql';
-  const canConnect = !!policy?.enabled && policy.modes?.includes(mode);
+  const canConnect = ssh ? !!account && resource.smart?.eligible : !!policy?.enabled && policy.modes?.includes(mode);
+  const needsDatabase = !ssh && !mysqlTerminal;
   const validReason = !resource?.smart?.reasonRequired || reason.trim().length >= 10;
   const options = (discovery?.databases ?? policy?.databases ?? []).filter(name => account?.platform.toLowerCase() !== 'oracle' || name === account.serviceName);
   const selectedDatabase = options.includes(database) ? database : '';
@@ -60,9 +64,15 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
 
   function start(event) {
     event.preventDefault();
-    if (!canConnect || !validReason || (!mysqlTerminal && !selectedDatabase)) return;
+    if (!canConnect || !validReason || (needsDatabase && !selectedDatabase)) return;
     return act('Opening secure connection', async () => {
-      const { session: opened } = await api('/sessions', 'POST', { ...body, ...(selectedDatabase ? { database: selectedDatabase } : {}) });
+      const location = await sessionLocation(resource);
+      if (ssh) {
+        const { launchUrl } = await api('/sessions/ssh', 'POST', { assignmentId: resource.id, accountId, reason, ...location });
+        window.location.assign(launchUrl);
+        return;
+      }
+      const { session: opened } = await api('/sessions', 'POST', { ...body, ...location, ...(selectedDatabase ? { database: selectedDatabase } : {}) });
       setSession(opened);
       setCommand(defaultCommand(opened));
       onRefresh();
@@ -98,22 +108,23 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
           setAccountId(event.target.value); setDatabase(''); setDiscovery(null);
         }}>
           <option value="">Choose an account</option>
-          {accounts.map(row => <option key={row.id} value={row.id} disabled={!accountPolicy(row)?.enabled || !accountPolicy(row)?.modes?.includes(mode)}>{row.title} · {row.username}</option>)}
+          {accounts.map(row => <option key={row.id} value={row.id} disabled={!ssh && (!accountPolicy(row)?.enabled || !accountPolicy(row)?.modes?.includes(mode))}>{row.title} · {row.username}</option>)}
         </select></label>
         {!session && resource.smart?.reasonRequired && <label>Business reason<textarea required minLength={10} maxLength={1000} value={reason}
           onChange={event => { setReason(event.target.value); setDatabase(''); setDiscovery(null); }}/></label>}
-        <label>{switching ? 'Switch database' : 'Database'}<select required={!mysqlTerminal && !session}
+        {!session && <p className="text-xs text-slate-600">{resource.smart?.locationRequired ? "Connecting requires your current location." : "PAM records your location in session details if you share it."}</p>}
+        {!ssh && <label>{switching ? 'Switch database' : 'Database'}<select required={!mysqlTerminal && !session}
           disabled={!!blocked || (!!session && !switching)} value={session?.databaseName ?? selectedDatabase} onChange={event => {
             if (switching && event.target.value) void run('USE ' + event.target.value);
             else setDatabase(event.target.value);
           }}>
           <option value="" disabled={!!session}>{mysqlTerminal ? 'No default database' : 'Choose a database'}</option>
           {databaseOptions.map(name => <option key={name}>{name}</option>)}
-        </select></label>
+        </select></label>}
         {!session && (account?.platform.toLowerCase() === 'mysql' || policy?.allDatabases) &&
           <button type="button" className="rw-action" disabled={!!progress || !canConnect || !validReason}
             onClick={() => act('Checking available databases', async () => {
-              const found = await api('/sessions/databases', 'POST', body);
+              const found = await api('/databases', 'POST', { ...body, ...await connectionLocation(resource) });
               setDiscovery(found);
               if (!found.databases.includes(database)) setDatabase('');
             })}><RefreshCw size={14}/> Check available databases</button>}
@@ -125,7 +136,7 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
           <div><dt>Command limit</dt><dd>{policy.maxCommands} per session · {policy.maxDailyCommands} per day</dd></div>
           <div><dt>Permitted operations</dt><dd>{policy.allowedOperations?.join(', ')}</dd></div>
         </dl>}
-        {!session && <button className="rw-action rw-primary" disabled={!!progress || !canConnect || !validReason || (!mysqlTerminal && !selectedDatabase)}>
+        {!session && <button className="rw-action rw-primary" disabled={!!progress || !canConnect || !validReason || (needsDatabase && !selectedDatabase)}>
           <Play size={14}/> Connect</button>}
       </form>}
       {!resource && <p className="rw-message">This asset is no longer in your available access paths.</p>}
@@ -138,11 +149,12 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
       })}><Unplug size={15}/> Disconnect</button>
     </div>}>
       <div className="rw-form">
-        <div className="rw-inline">{terminal ? <Terminal size={16}/> : <Globe size={16}/>} {terminal ? 'Terminal' : 'Web editor'}
+        <div className="rw-inline">{terminal || ssh ? <Terminal size={16}/> : <Globe size={16}/>} {ssh ? 'Recorded SSH terminal' : terminal ? 'Terminal' : 'Web editor'}
           {session && ' · ' + (session.databaseName || 'No database selected')}</div>
         {error && <p className="rw-message rw-error" role="alert">{error}</p>}
         {progress && <OperationProgress label={progress}/>}
         {session && resource ? <>
+          <ShareSessionVideo key={session.id} sessionId={session.id} token={token} lead/>
           {terminal && <UserTerminal history={history} renderOutput={value => <QueryResult result={value}/>}/>}
           {['postgresql', 'oracle', 'mssql'].includes(session.provider) && <p>Use the operations allowed by your assignment. UPDATE and DELETE require a WHERE column = value condition.</p>}
           <textarea aria-label="Team Lead database command" rows={6} maxLength={16000} value={command} disabled={!!blocked}

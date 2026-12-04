@@ -1,15 +1,27 @@
+import { useState } from 'react';
 import './dashboard-charts.css';
 
 const palette = ['#287f72', '#6787dc', '#bc83bd', '#e4ae57', '#63b6c3'];
 const statusColors = ['#007b70', '#4869af', '#ab671b', '#855487', '#626b7b'];
 
 export function Distribution({ rows, variant = 'ring', totalLabel }) {
-  const total = rows.reduce((sum, row) => sum + row.count, 0);
+  const [hidden, setHidden] = useState([]);
+  const ranked = variant === 'ring' && rows.length > 5 ? [...rows].sort((a, b) => b.count - a.count) : rows;
+  const categories = ranked === rows ? rows : [
+    ...ranked.slice(0, 4),
+    { label: 'Other categories', count: ranked.slice(4).reduce((sum, row) => sum + row.count, 0), grouped: true },
+  ];
+  const entries = categories.map((row, index) => ({
+    ...row,
+    key: row.grouped ? 'grouped' : 'category:' + row.label,
+    color: row.color || statusColors[index % statusColors.length],
+  }));
+  if (!rows.some(row => row.count > 0)) return <ChartEmpty/>;
+  const total = entries.reduce((sum, row) => sum + (hidden.includes(row.key) ? 0 : row.count), 0);
   let start = 0;
-  const slices = rows.map((row, index) => {
-    const width = total ? row.count / total * 100 : 0;
-    const color = row.color || statusColors[index % statusColors.length];
-    const slice = { ...row, width, color, start };
+  const slices = entries.map(row => {
+    const width = total && !hidden.includes(row.key) ? row.count / total * 100 : 0;
+    const slice = { ...row, width, start };
     start += width;
     return slice;
   });
@@ -19,16 +31,19 @@ export function Distribution({ rows, variant = 'ring', totalLabel }) {
   return (
     <figure className={'pam-distribution pam-distribution-' + variant}>
       {variant === 'ring' ? (
-        <div style={total ? { backgroundImage: `conic-gradient(${gradient})` } : undefined}>
+        <div className="pam-distribution-donut" style={total ? { backgroundImage: `conic-gradient(${gradient})` } : undefined}>
           <div><strong>{total}</strong><span>{totalLabel}</span></div>
         </div>
       ) : (
         <div className="pam-distribution-track" aria-hidden="true">
-          {slices.filter(slice => slice.width).map(slice => <span key={slice.label} style={{width: slice.width + '%', backgroundColor: slice.color}}/>)}
+          {slices.filter(slice => slice.width).map(slice => <span key={slice.key} style={{width: slice.width + '%', backgroundColor: slice.color}}/>)}
         </div>
       )}
       <ul className="pam-distribution-legend" aria-label={totalLabel}>
-        {slices.map(slice => <li key={slice.label}><i aria-hidden="true" style={{backgroundColor: slice.color}}/><span>{slice.label}</span><strong>{slice.count}</strong></li>)}
+        {slices.map(slice => <li key={slice.key}><button type="button" aria-pressed={!hidden.includes(slice.key)}
+          onClick={() => setHidden(current => current.includes(slice.key) ? current.filter(key => key !== slice.key) : [...current, slice.key])}>
+          <i aria-hidden="true" style={{backgroundColor: slice.color}}/><span>{slice.label}</span><strong>{slice.count}</strong>
+        </button></li>)}
       </ul>
     </figure>
   );
@@ -43,7 +58,13 @@ export function Lollipops({ rows }) {
 }
 export function Columns({ rows }) {
   const max = Math.max(1, ...rows.map(row => row.count));
-  return <div className="mt-5 flex h-44 items-end gap-3 border-b border-slate-100 px-2 pb-5" role="img" aria-label={rows.map(row => `${row.label}: ${row.count}`).join(', ')}>{rows.map((row, index) => <div key={row.label} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"><span className="text-xs font-semibold text-slate-700">{row.count}</span><div className="w-full max-w-12 rounded-t-lg" style={{ height: `${row.count / max * 75}%`, background: `linear-gradient(180deg, ${palette[index % 5]}, ${palette[index % 5]}88)` }}/><span className="absolute -bottom-5 w-full truncate text-center text-[9px] text-slate-500">{row.label}</span></div>)}</div>;
+  return <div className="pam-columns" role="img" aria-label={rows.map(row => `${row.label}: ${row.count}`).join(', ')}>
+    {rows.map((row, index) => <div key={row.label} className="pam-column" title={`${row.label}: ${row.count}`}>
+      <div className="pam-column-plot"><strong>{row.count}</strong>
+        <span style={{ height: row.count / max * 78 + '%', backgroundColor: palette[index % 5] }}/></div>
+      <span className="pam-column-label">{row.label}</span>
+    </div>)}
+  </div>;
 }
 export function Mosaic({ rows, total }) {
   return <div className="mt-5 grid grid-cols-2 gap-2">{rows.map((row, index) => <div key={row.label} className="rounded-xl border p-3" style={{ borderColor: palette[index % 5] + '35', background: palette[index % 5] + '0c' }}><span className="text-[10px] text-slate-500">{row.label}</span><span className="mt-1 block text-2xl font-semibold tracking-tight" style={{ color: palette[index % 5] }}>{row.count}</span><div className="mt-2 flex items-center gap-2"><span className="h-1 flex-1 overflow-hidden rounded-full bg-white"><span className="block h-full rounded-full" style={{ width: `${total ? row.count / total * 100 : 0}%`, background: palette[index % 5] }}/></span><span className="text-[9px] text-slate-400">{total ? Math.round(row.count / total * 100) : 0}%</span></div></div>)}</div>;
@@ -51,4 +72,9 @@ export function Mosaic({ rows, total }) {
 export function ChartCard({ title, subtitle, children }) {
   return <section className="dashboard-chart rounded-2xl border border-slate-200/80 bg-white p-5"><h3 className="text-sm font-semibold text-slate-800">{title}</h3><p className="mt-1 text-[10px] text-slate-400">{subtitle}</p>{children}</section>;
 }
-export function ChartEmpty({ loading }) { return <p className="grid min-h-44 place-items-center text-xs text-slate-400">{loading ? 'Loading chart…' : 'No records yet'}</p>; }
+export function ChartEmpty({ loading }) {
+  if (!loading) return <p className="pam-chart-empty">No data for this period</p>;
+  return <div className="pam-chart-skeleton" role="status" aria-label="Loading chart">
+    {[35, 68, 45, 85, 56].map(height => <span key={height} style={{ height: height + '%' }} aria-hidden="true"/>)}
+  </div>;
+}

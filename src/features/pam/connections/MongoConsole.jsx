@@ -1,3 +1,4 @@
+import { sessionLocation } from "../../workspace/browserLocation";
 import AdminDatabaseHeader from "./AdminDatabaseHeader";
 import UserTerminal from "../../user/UserTerminal";
 import { useEffect, useRef, useState } from 'react';
@@ -39,7 +40,7 @@ export default function MongoConsole({ accessToken, sessionId }) {
       if (!accountId) throw new Error('Choose this account from Connections to reconnect.');
       try { await api('/end', 'POST', {}); } catch (err) { if (![404, 410].includes(err.status)) throw err; }
       setClosed(true);
-      const opened = await request('/inventory/mongodb/'+accountId+'/sessions', 'POST', { mode });
+      const opened = await request('/inventory/mongodb/'+accountId+'/sessions', 'POST', { mode, ...await sessionLocation() });
       navigateBrowser('/connections/mongodb/'+opened.session.id);
     } catch (err) { setError(err.message); }
     finally { reconnecting.current = false; setBusy(false); }

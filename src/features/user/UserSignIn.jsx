@@ -1,4 +1,4 @@
-import kubernesisLogo from "../../assets/kubernesis-logo.png";
+import ProductBrand from "../../components/ProductBrand";
 import SolutionFooter from "../../components/SolutionFooter";
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
@@ -6,7 +6,7 @@ export default function UserSignIn({ newPassword, setNewPassword, code, setCode,
   return <div className="auth-page auth-stage flex min-h-screen flex-col text-slate-900">
     <main className="auth-grid mx-auto grid w-full max-w-[1400px] flex-1 lg:grid-cols-[1.1fr_.9fr]">
       <section className="hidden flex-col justify-between px-12 py-12 lg:flex xl:px-20">
-        <a href="/user/login" className="flex items-center gap-3 text-lg font-semibold text-[var(--app-ink)]"><img src={kubernesisLogo} alt="" className="h-10 w-auto max-w-32 shrink-0 object-contain" />KSPLPAM</a>
+        <ProductBrand href="/user/login" />
         <div className="max-w-xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-[var(--app-border)] bg-[var(--app-canvas)] px-3 py-2 text-xs font-semibold tracking-widest text-[var(--app-ink)]"><ShieldCheck size={15}/> SECURE USER ACCESS</span>
           <h1 className="mt-6 text-5xl font-semibold leading-tight tracking-tight text-[var(--app-ink)] xl:text-6xl">Your access.<br/>Protected at every step.</h1>
@@ -17,7 +17,7 @@ export default function UserSignIn({ newPassword, setNewPassword, code, setCode,
       </section>
       <section className="flex items-center justify-center p-4 sm:p-8">
         <div className="auth-sign-in-card w-full max-w-[520px] border p-6 sm:p-9">
-          <p className="mb-6 text-sm font-semibold text-[var(--app-ink)] lg:hidden">KSPLPAM</p>
+          <ProductBrand className="mb-6 lg:hidden" />
 
           <button type="button" disabled={busy} onClick={onReset} className="mb-6 inline-flex items-center gap-2 text-sm text-slate-500"><ArrowLeft size={16}/>Back to sign in</button>
           <p className="text-xs font-bold tracking-[.3em] text-[var(--app-ink)]">VERIFY YOUR ACCOUNT</p>

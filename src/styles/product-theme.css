@@ -2,11 +2,251 @@
    Layout remains unlayered; palette exceptions stay with ivoryOverrides. */
 :root {
   --product-font: 'Inter', Arial, ui-sans-serif, system-ui, sans-serif;
-  --product-radius: 8px;
-  --product-shadow-card: 0 14px 30px -22px rgb(24 24 27 / 38%), 0 2px 5px rgb(24 24 27 / 3%);
+  --product-radius: 15px;
+  --product-shadow-card: 0 18px 32px -25px rgb(24 24 27 / 38%), 0 2px 7px rgb(24 24 27 / 5%);
+  --product-pine: var(--app-ink);
+  --product-tint: var(--app-subtle);
+  --product-surface: var(--app-canvas);
   --product-shadow-tab: 0 2px 4px rgb(24 24 27 / 5%), 0 1px 2px rgb(24 24 27 / 4%);
-  --product-shadow-selected: 0 5px 10px -4px rgb(24 24 27 / 14%), 0 9px 15px -12px rgb(133 37 24 / 35%);
-  --product-shadow-action: 0 3px 5px rgb(24 24 27 / 5%), 0 12px 15px -9px rgb(143 36 22 / 45%);
+  --product-shadow-selected: 0 5px 10px -4px rgb(24 24 27 / 24%);
+  --product-shadow-action: 0 5px 12px -6px rgb(24 24 27 / 46%);
+  --product-pine-dark: var(--app-ink);
+  --product-line: var(--app-border);
+  --product-hover: var(--app-canvas);
+  --product-focus: var(--app-ink);
+}
+
+.platform-metric, .platform-chart { min-width: 0; padding: 18px; }
+.platform-metric dt { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 650; }
+.platform-metric dt svg { color: var(--product-pine); }
+.platform-metric-value { margin-top: 10px; font-size: 30px; font-weight: 750; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.platform-dashboard-views { display: flex; flex-wrap: wrap; gap: 5px; width: fit-content; max-width: 100%; padding: 5px; border: 1px solid var(--app-border); border-radius: 12px; }
+.platform-dashboard-views button { padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.platform-summary-charts { display: grid; gap: 14px; }
+.platform-chart .pam-distribution { padding-inline: 0; }
+.platform-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin-top: 22px; }
+.platform-plot-axis { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 1; }
+.platform-plot-bars { display: flex; gap: clamp(2px, .7vw, 9px); height: 140px; border-bottom: 1px solid #c3d3ce; background: repeating-linear-gradient(to top, transparent 0 calc(100% / 3 - 1px), #dce7de calc(100% / 3 - 1px) calc(100% / 3)); }
+.platform-plot-bars li { flex: 1; min-width: 0; }
+.platform-plot-bars button { display: flex; align-items: end; justify-content: center; width: 100%; height: 100%; border-radius: 5px 5px 0 0; }
+.platform-plot-bars button span { width: 100%; max-width: 40px; min-height: 2px; border-radius: 5px 5px 0 0; background-color: var(--app-ink); }
+.platform-plot[data-variant="indigo"] button span { background-color: var(--app-cyan); }
+.platform-plot-dates { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 11px; }
+.platform-plot-selection { min-height: 1.25rem; margin-top: 6px; font-size: 12px; font-weight: 650; text-align: center; }
+
+.workspace-page-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.workspace-page-title h1 {
+  overflow-wrap: anywhere;
+}
+
+.workspace-page-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 42px;
+  block-size: 42px;
+  border: 1px solid var(--app-border, #e4e4e7);
+  border-radius: 12px;
+  color: var(--product-pine);
+}
+
+.workspace-identity-mark {
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-mobile-nav { display: none; }
+
+.pam-primary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding-inline: clamp(8px, .85vw, 13px);
+  white-space: nowrap;
+}
+.pam-primary-link svg { flex-shrink: 0; }
+.pam-primary-nav { flex: 1 0 auto; flex-wrap: nowrap; justify-content: center; }
+.workspace-brand-mark { flex-shrink: 0; }
+
+@media (max-width: 1260px) {
+  .pam-primary-link svg { display: none; }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .pam-workspace:not(.platform-workspace) .pam-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 3.5rem 3rem;
+    height: 6.5rem;
+    gap: 0 0.75rem;
+  }
+
+  .pam-primary-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: center;
+    align-self: stretch;
+  }
+
+  .pam-workspace:not(.platform-workspace) .pam-sidebar { top: 6.5rem; }
+  .pam-workspace:not(.platform-workspace) #admin-content { padding-top: 6.5rem; }
+}
+
+@media (min-width: 768px) and (max-width: 960px) {
+  .pam-primary-link svg { display: none; }
+  .pam-primary-link { padding-inline: 0.5rem; }
+}
+
+@media (max-width: 640px) {
+  #root .rw-shell .rw-sidebar > nav { display: none; }
+
+  #root .rw-shell .workspace-mobile-nav {
+    display: block;
+    inline-size: 100%;
+    min-block-size: 42px;
+    padding: 8px 12px;
+    border: 1px solid var(--app-border, #e4e4e7);
+    border-radius: 9px;
+    font-size: 13px;
+  }
+
+  #root .rw-shell .rw-sidebar { padding: 14px 16px; }
+  #root .rw-shell .rw-brand { margin-block-end: 10px; }
+  .rw-topbar .rw-breadcrumb { display: none; }
+  .rw-topbar .rw-topbar-actions { margin-inline-start: auto; }
+  .workspace-page-icon { flex-basis: 36px; block-size: 36px; }
+}
+
+@media (min-width: 1024px) {
+  .platform-summary-charts { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+
+@layer ivoryOverrides {
+  #root :is(.rw-form, .sg-picker-list, .sg-checkbox-grid, .sg-weekdays, .pam-workspace, .rw-shell) input[type="checkbox"] {
+    inline-size: 1rem !important;
+    block-size: 1rem !important;
+    min-inline-size: 1rem;
+    min-block-size: 1rem;
+    padding: 0 !important;
+    margin: 0 !important;
+    flex: 0 0 1rem;
+    vertical-align: middle;
+    accent-color: #155968;
+  }
+
+  #root :is(.sg-check, .rw-check, label.rw-inline:has(> input[type="checkbox"]), .sg-picker-list > label, .sg-checkbox-grid > label, .sg-weekdays > label) {
+    display: grid !important;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    align-items: start !important;
+    gap: .625rem !important;
+    min-inline-size: 0;
+    line-height: 1.5 !important;
+    overflow-wrap: anywhere;
+  }
+
+  #root :is(.sg-check, .rw-check, label.rw-inline:has(> input[type="checkbox"]), .sg-picker-list > label, .sg-checkbox-grid > label, .sg-weekdays > label) > input[type="checkbox"] {
+    margin-block-start: .0625rem !important;
+    grid-column: 1;
+  }
+
+  #root :is(.sg-check, .rw-check, .sg-checkbox-grid > label, .sg-weekdays > label) {
+    border-radius: 6px;
+    font-size: .8125rem !important;
+  }
+
+  #root :is(.sg-check, .rw-check, .sg-checkbox-grid > label, .sg-weekdays > label, .sg-picker-list > label):focus-within {
+    outline: 2px solid #155968;
+    outline-offset: -2px;
+  }
+
+  #root :is(.sg-checkbox-grid > label, .sg-weekdays > label) {
+    padding: .375rem .625rem;
+    border: 1px solid var(--app-border, #d4d4d8);
+  }
+
+  #root :is(.sg-picker, .sg-preview) {
+    border-radius: 9px;
+    box-shadow: var(--product-shadow-card);
+  }
+
+  #root .rw-message {
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #root :is(.rw-modal, .pam-recovery-card) { animation: pam-surface-enter 160ms ease-out both; }
+  }
+}
+
+@keyframes pam-surface-enter {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+.pam-recovery {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 1.25rem;
+  background: #fffff0;
+  color: #18181b;
+  font-family: var(--product-font);
+}
+
+.pam-recovery-card {
+  width: min(100%, 28rem);
+  display: grid;
+  gap: .875rem;
+  padding: 1.5rem;
+  border: 1px solid #d4d4d8;
+  border-radius: 10px;
+  box-shadow: var(--product-shadow-card);
+}
+
+.pam-recovery-card h1 { font-size: 1.375rem; font-weight: 700; }
+.pam-recovery-card p { font-size: .875rem; line-height: 1.55; }
+.pam-recovery-card button {
+  justify-self: start;
+  padding: .625rem .875rem;
+  border-radius: 6px;
+  background: #155968;
+  color: white;
+  font-weight: 600;
+}
+
+@layer ivoryOverrides {
+  #root :is(.platform-dashboard-header, .po-hero, .up-welcome, .dashboard-hero) {
+    padding: clamp(18px, 3vw, 32px);
+    border: 1px solid #d2e2db;
+    border-radius: var(--product-radius);
+    background-color: var(--product-tint) !important;
+    background-image: radial-gradient(ellipse at 100% 0%, rgb(48 130 119 / 18%), transparent 58%), radial-gradient(rgb(21 89 104 / 13%) .75px, transparent .75px) !important;
+    background-size: auto, 16px 16px;
+  }
+  #root :is(.platform-metric, .dashboard-chart, .chart-card, .po-panel, .rw-panel, .rw-stat, .lead-metric, .connection-card, .up-asset-card) {
+    background-color: var(--product-surface) !important;
+    border: 1px solid var(--app-border);
+    border-radius: var(--product-radius);
+    box-shadow: var(--product-shadow-card);
+  }
+  #root .platform-metric dt svg { color: var(--product-pine) !important; }
+  #root .platform-dashboard-views button { border: 1px solid transparent !important; background: transparent !important; }
+  #root :is(.platform-dashboard-views button[aria-pressed="true"], .platform-dashboard-views button:hover) { background: #dceee6 !important; }
+  #root .platform-dashboard-views button[aria-pressed="true"] { border-color: #a9c8ba !important; }
+  #root .platform-plot-bars li button { background: transparent !important; border: 0 !important; }
+  #root .platform-plot-bars li button:is(:hover, [aria-pressed="true"]) { background: rgb(21 89 104 / 11%) !important; }
+  #root :is(.pam-workspace, .rw-shell) :is(button, a):focus-visible { outline: 2px solid var(--product-pine); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .platform-plot-bars button span { transform-origin: bottom; animation: chart-rise 300ms ease-out both; }
+  @keyframes chart-rise { from { transform: scaleY(.2); opacity: .3; } }
 }
 
 @layer ivoryOverrides {
@@ -187,3 +427,185 @@
     transform: none;
   }
 }
+
+/* Explicit workspace states sit above the base ivory reset. */
+@layer ivoryOverrides {
+  #root :is(.pam-topbar, .rw-topbar) {
+    background-color: var(--product-surface) !important;
+    border-color: var(--product-line) !important;
+    box-shadow: 0 4px 14px rgb(21 89 104 / 6%) !important;
+  }
+  #root :is(.pam-topbar, .rw-topbar) > div { border-color: var(--product-line) !important; }
+  #root :is(.pam-sidebar, .rw-sidebar) {
+    background: linear-gradient(165deg, var(--product-surface), #f2f7ed) !important;
+    border-color: var(--product-line) !important;
+  }
+  #root :is(.pam-sidebar, .rw-sidebar) :is(nav, .rw-role) { background: transparent !important; }
+  #root :is(.pam-sidebar .platform-nav-link, .platform-nav-mobile .platform-nav-link, .rw-sidebar nav :is(a, button),
+    .pam-sidebar nav button, .connection-nav a, .pam-primary-link) {
+    min-height: 38px;
+    letter-spacing: 0 !important;
+    text-transform: none;
+  }
+  #root .pam-primary-link { font-size: 11px !important; }
+  #root :is(.pam-sidebar .platform-nav-link, .platform-nav-mobile .platform-nav-link, .rw-sidebar nav :is(a, button),
+    .pam-sidebar nav button, .connection-nav a, .pam-primary-link):not([aria-current="page"]):hover:not(:disabled) {
+    background: var(--product-hover) !important;
+    border-color: var(--product-line) !important;
+  }
+  #root :is(.pam-sidebar, .rw-sidebar) nav :is(a, button)[aria-current="page"],
+  #root .platform-nav-mobile .platform-nav-link[aria-current="page"] {
+    background: #e3efe8 !important;
+    color: var(--product-pine-dark) !important;
+    border-color: #bdcfc5 !important;
+    box-shadow: inset 3px 0 var(--nav-tone, var(--product-pine)), var(--product-shadow-tab) !important;
+  }
+  #root :is(.pam-sidebar, .rw-sidebar) nav :is(a, button)[aria-current="page"] :is(svg, span),
+  #root .platform-nav-mobile .platform-nav-link[aria-current="page"] :is(svg, span) {
+    color: var(--product-pine-dark) !important;
+  }
+  #root :is(.workspace-brand-mark, .rw-brand > span, .workspace-page-icon, .workspace-identity-mark) {
+    background: var(--product-tint) !important;
+    color: var(--product-pine) !important;
+    border-color: var(--product-line) !important;
+  }
+  #root :is(.workspace-brand-mark, .rw-brand > span, .workspace-page-icon) svg { color: var(--product-pine) !important; }
+  #root :is(.pam-workspace, .rw-shell) :is(.rw-panel-head, .se-drawer > header) {
+    background: linear-gradient(105deg, #f3f7ee, var(--product-surface) 75%) !important;
+    border-color: var(--product-line) !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.report-tabs, .connection-session-tabs, .se-switch, .platform-dashboard-views) {
+    border-color: var(--product-line) !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.report-tabs, .connection-session-tabs, .se-switch, .platform-dashboard-views) button {
+    text-transform: none;
+    letter-spacing: 0 !important;
+    font-size: 12px !important;
+    border-radius: 8px !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.pam-primary-link[aria-current="page"], .report-tabs button[aria-selected="true"],
+    .connection-session-tabs button[aria-selected="true"], .se-switch button[aria-pressed="true"],
+    .platform-dashboard-views button[aria-pressed="true"], .users-tab[aria-selected="true"],
+    .db-console-tab.is-active, .po-switch button[aria-pressed="true"], .sg-embedded-tabs button[aria-pressed="true"],
+    .rw-primary, .connection-session-button[data-action="play"]) {
+    background: var(--product-pine) !important;
+    color: #ffffff !important;
+    border-color: var(--product-pine) !important;
+    box-shadow: var(--product-shadow-selected) !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.pam-primary-link[aria-current="page"], .report-tabs button[aria-selected="true"],
+    .connection-session-tabs button[aria-selected="true"], .se-switch button[aria-pressed="true"],
+    .platform-dashboard-views button[aria-pressed="true"], .users-tab[aria-selected="true"],
+    .db-console-tab.is-active, .po-switch button[aria-pressed="true"], .sg-embedded-tabs button[aria-pressed="true"],
+    .rw-primary, .connection-session-button[data-action="play"]) :is(svg, span) {
+    color: #ffffff !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.rw-primary, .connection-session-button[data-action="play"]):hover:not(:disabled) {
+    background: var(--product-pine-dark) !important;
+    border-color: var(--product-pine-dark) !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.rw-action, .dashboard-shortcuts button, .connection-session-detail, .connection-session-button) {
+    font-size: 12px !important;
+    letter-spacing: 0 !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.rw-action:not(.rw-primary), .dashboard-shortcuts button, .connection-session-detail):hover:not(:disabled):not([aria-selected="true"]):not([aria-pressed="true"]) {
+    background: var(--product-hover) !important;
+    border-color: var(--product-line) !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) .rw-action:disabled { opacity: .56; cursor: not-allowed; }
+  #root :is(.pam-workspace, .rw-shell) :is(.rw-table thead, .rw-table th, .connection-history-table th) {
+    background: #edf4ee !important;
+    color: #365259 !important;
+    opacity: 1;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.rw-table, .connection-history-table table) tbody tr:hover > td {
+    background: #f1f7ef !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.se-outcome[data-tone="success"], .rw-badge.rw-good, .report-job-status[data-status="done"]) {
+    background: #e4f3e9 !important;
+    color: #17613d !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.se-outcome[data-tone="danger"], .report-job-status[data-status="failed"], .rw-message.rw-error) {
+    background: #fbe9ec !important;
+    color: #8c2636 !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) .rw-badge.rw-wait { background: #faf0d7 !important; color: #825618 !important; }
+  #root :is(.pam-workspace, .rw-shell) .audit-integrity[data-state="verified"] { background: #e4f3e9 !important; }
+  #root :is(.pam-workspace, .rw-shell) .audit-integrity:is([data-state="failed"], [data-state="checkpoint_invalid"]) { background: #fbe9ec !important; }
+  #root :is(.pam-workspace, .rw-shell) :is(button, a, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--product-focus) !important;
+    outline-offset: 2px !important;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #root :is(.pam-workspace, .rw-shell) :is(.pam-primary-link, .rw-action, .dashboard-shortcuts button,
+    .connection-session-button, .connection-session-detail, .report-tabs button, .connection-session-tabs button) {
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.rw-primary, .dashboard-shortcuts button, .connection-session-button):hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root :is(.pam-workspace, .rw-shell) :is(.dashboard-hero, .platform-dashboard-header, .rw-page-head, .connection-header) {
+    animation: workspace-enter 240ms cubic-bezier(.2, .7, .3, 1) both;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is(.se-drawer, dialog[open], .rw-modal) {
+    animation: workspace-enter 180ms ease-out both;
+  }
+  @keyframes workspace-enter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root :is(.pam-workspace, .rw-shell) :is(.pam-primary-link, .rw-action, .dashboard-shortcuts button, .connection-session-button,
+    .workspace-page-title, .rw-spin, .se-drawer, dialog[open], .rw-modal) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 640px) {
+  #root :is(.pam-workspace, .rw-shell) :is(.pam-topbar button, .rw-topbar-actions > button, .report-tabs button, .se-switch button) {
+    min-height: 42px;
+  }
+  #root .pam-workspace .dashboard-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  #root .pam-workspace .dashboard-shortcuts button { justify-content: start; min-height: 42px; min-width: 0; white-space: normal; }
+  #root .pam-workspace .dashboard-shortcuts button svg:last-child { margin-inline-start: auto; }
+}
+
+.pam-topbar-brand {
+  min-width: max-content;
+  max-width: clamp(8rem, 19vw, 17rem);
+}
+.pam-topbar-profile {
+  max-width: clamp(7rem, 20vw, 15rem);
+}
+@media (max-width: 1023px) {
+  .pam-topbar-brand, .pam-topbar-profile { max-width: 100%; }
+}
+@media (max-width: 767px) {
+  .pam-topbar-brand, .pam-topbar-profile { flex: 1 1 0; }
+  .pam-topbar-profile { justify-content: end; }
+}
+.pam-topbar-profile {
+  padding-block: 0.25rem;
+  border-radius: 0.75rem;
+}
+.pam-sidebar > nav, .rw-sidebar > nav { min-height: 0; overflow-y: auto; }
+.pam-sidebar-footer { background: rgb(21 89 104 / 4%); }
+
+.account-menu-action {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  text-align: start;
+  font-size: 13px;
+}
+
+.account-menu-action:disabled { opacity: .55; }
+.account-profile-dialog::backdrop { background: rgb(24 24 27 / 35%); }

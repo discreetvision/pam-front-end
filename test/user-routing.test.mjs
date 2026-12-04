@@ -2,7 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveUserRoute, userPaths, withQuery, connectionPath } from '../src/features/user/userRoutes.mjs';
 import { navigateUser, followUserLink } from '../src/features/user/userNavigation.mjs';
+import { isSafeAppPath, navigateApp } from '../src/app/appPath.mjs';
+import { resolveRoute } from '../src/features/pam/routes.mjs';
 const id='01a1cfba-64f6-7142-9b26-9787fab21e77';
+
+test('route parsing rejects raw and encoded dot segments before normalization', () => {
+  const unsafe = ['/user/assets/../profile', '/user/%2e%2e/user/assets',
+    '/connections/%2e/assets', '/smart-groups/%252e%252e/dashboard', '/user/a%2fb/profile',
+    '/user/a%5cb/profile', '//example.com/user/profile', '/user/%zz/profile'];
+  for (const path of unsafe) {
+    assert.equal(isSafeAppPath(path), false, path);
+    assert.equal(resolveUserRoute(path).found, false, path);
+    assert.equal(resolveRoute(path).found, false, path);
+  }
+  assert.equal(resolveUserRoute('http://localhost:5173/user/assets/../profile').found, false);
+  assert.equal(resolveUserRoute('/user/assets?q=a%2Fb').search, 'a/b');
+  assert.equal(resolveRoute('/connections/assets').connectionView, 'assets');
+  assert.equal(resolveRoute('/smart-groups/assignments').smartView, 'assignments');
+});
 
 test('all user tabs have stable deep links and refresh resolves the same page',()=>{
  for(const [tab,path] of Object.entries(userPaths)){
@@ -37,6 +54,8 @@ test('navigation uses browser history and preserves native modified link clicks'
  try{
   navigateUser('/user/assets');navigateUser('/user/assets?q=one',{replace:true});
   navigateUser('https://example.com');navigateUser('/user/../../admin');navigateUser('/api/v1/admin');
+  navigateUser('/user/assets/../profile');
+  navigateApp('/connections/../dashboard');navigateApp('//example.com');
   assert.deepEqual(calls,[['push','/user/assets'],['replace','/user/assets?q=one']]);
   let prevented=false;
   followUserLink({button:0,ctrlKey:true,preventDefault(){prevented=true;}},'/user/profile');assert.equal(prevented,false);

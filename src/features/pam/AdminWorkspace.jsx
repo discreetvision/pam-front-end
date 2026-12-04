@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Activity, Building2, ChevronRight, ClipboardList, Fingerprint, RefreshCw, Search, ShieldCheck, Upload, Users } from "lucide-react";
+import { Activity, Building2, ChevronRight, ClipboardList, Fingerprint, RefreshCw, Search, ShieldCheck, Users } from "lucide-react";
+import { roleLabels } from "../../config/roles";
 
-const roles = { super_admin: "Super Admin", admin: "Tenant Admin", Lead: "Team Lead" };
+const roles = { ...roleLabels, admin: "Tenant Admin" };
 const methods = {
   email: "Email code",
   google_authenticator: "Google Authenticator",
@@ -13,10 +14,10 @@ function mfaLabel(admin) {
   return admin.mfaEnabled ? methods[admin.mfaMethod] || "Enabled" : "Setup pending";
 }
 
-export default function AdminWorkspace({ profile, platform, admins, busy, error, notice, onRefresh, navigate, children }) {
+export default function AdminWorkspace({ profile, platform, showOnboarding, admins, busy, error, notice, onRefresh, navigate, children }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
-  const rows = admins ?? [];
+  const rows = (admins ?? []).filter(admin => !platform || admin.role === "admin");
   const statuses = [...new Set(rows.map(admin => admin.status).filter(Boolean))].sort();
   const term = query.trim().toLowerCase();
   const visible = rows.filter(admin =>
@@ -27,7 +28,6 @@ export default function AdminWorkspace({ profile, platform, admins, busy, error,
   const actions = platform
     ? [
         [Building2, "Organizations", () => navigate("Customer organizations")],
-        [Upload, "Import administrators", () => navigate("Bulk admin import")],
         [ClipboardList, "Admin audit", () => navigate("Admin audit")],
       ]
     : [
@@ -39,21 +39,25 @@ export default function AdminWorkspace({ profile, platform, admins, busy, error,
   return <div className="space-y-6">
     <header className="dashboard-hero">
       <div>
-        <h1>{platform ? "Administrators" : "Administration"}</h1>
+        <h1>{platform ? "Tenant Admins" : "Administration"}</h1>
         <p className="mt-1 text-sm">{platform ? "Manage administrator onboarding and review account security." : profile?.organization?.name}</p>
       </div>
       <button type="button" className={actionClass} onClick={() => navigate("Security settings")}><Fingerprint size={16}/> My security</button>
     </header>
 
-    <nav aria-label="Administration tools" className="grid gap-3 sm:grid-cols-3">
+    <nav aria-label="Administration tools" className={`grid gap-3 ${platform ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
       {actions.map(([Icon, label, open]) => <button key={label} type="button" onClick={open} className={actionClass + " min-h-12 text-left"}>
         <Icon size={17} className="shrink-0"/><span>{label}</span><ChevronRight size={15} className="ml-auto shrink-0"/>
       </button>)}
     </nav>
 
     {platform ? <>
-      {notice && <p role="status" className="text-sm">{notice}</p>}
+      {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
       {error && <p role="alert" className="rounded-lg border border-rose-300 p-3 text-sm">{error}</p>}
+      <details id="tenant-onboarding" open={showOnboarding || undefined} className="rounded-xl border border-[var(--app-border)] p-4">
+        <summary className="cursor-pointer font-semibold">Add a tenant and its first administrator</summary>
+        {children}
+      </details>
       <section aria-label="Administrator directory" aria-busy={busy} className="overflow-hidden rounded-xl border border-[var(--app-border)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--app-border)] p-4">
           <div><h2 className="font-semibold">Administrator directory</h2>{admins && <p className="text-xs">{rows.length} total · {rows.filter(admin => admin.status === "active").length} active · {rows.filter(admin => !admin.mfaEnabled).length} awaiting MFA setup</p>}</div>
@@ -85,10 +89,6 @@ export default function AdminWorkspace({ profile, platform, admins, busy, error,
         </div>
         {!visible.length && (admins || !error || busy) && <p role="status" className="px-4 pb-4 text-sm">{busy ? "Loading administrators…" : rows.length ? "No administrators match your filters." : admins ? "No administrators yet." : "Loading administrators…"}</p>}
       </section>
-      <details className="rounded-xl border border-[var(--app-border)] p-4">
-        <summary className="cursor-pointer font-semibold">Onboard an organization and its first administrator</summary>
-        {children}
-      </details>
     </> : <section className="rounded-xl border border-[var(--app-border)] p-4 sm:p-5">
       <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck size={18}/> My administrator account</h2>
       <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">

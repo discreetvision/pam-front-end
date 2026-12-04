@@ -1,3 +1,4 @@
+import { protocolLabel } from '../../utils/protocolLabels';
 import { ArrowUpRight, ClipboardCheck, Database, Download, Monitor, ShieldCheck, Users } from 'lucide-react';
 import DashboardRows from '../../components/DashboardRows';
 import { Distribution } from '../pam/DashboardCharts';
@@ -22,13 +23,13 @@ function Filters({ query, setQuery, filter, setFilter, options, subject }) {
 
 export function LeadInventory({ data, onEdit, ...filters }) {
   const { assets, assignments, team } = data;
-  const rows = assets.filter(a => matches(filters.query, a.name, a.protocol, a.environment) && (filters.filter === 'all' || a.status === filters.filter));
+  const rows = assets.filter(a => matches(filters.query, a.name, protocolLabel(a.protocol), a.environment) && (filters.filter === 'all' || a.status === filters.filter));
   const options = Object.fromEntries([['all', 'All statuses'], ...[...new Set(assets.map(a => a.status))].map(status => [status, status])]);
   return <Panel title="Team inventory" description={`${assets.length} assigned resources`} action={<Filters {...filters} options={options} subject="assets"/>}>
     <DashboardRows rows={rows} label="Team inventory" filterKey={`${team.id}/${filters.query}/${filters.filter}`}>{page => page.length ?
       <div className="lead-inventory">{page.map(asset => <article className="rw-asset-card" key={asset.id}>
         <div className="rw-card-top"><Database size={20}/><Badge value={asset.status}/></div>
-        <h3>{asset.name}</h3><p>{[asset.protocol, asset.environment].filter(Boolean).join(' · ')}</p>
+        <h3>{asset.name}</h3><p>{[protocolLabel(asset.protocol), asset.environment].filter(Boolean).join(' · ')}</p>
         {asset.note && <p className="lead-asset-note">{asset.note}</p>}
         <footer><small>{new Set(assignments.filter(a => a.assetId === asset.id).map(a => a.subjectId)).size} directly assigned members</small><button className="rw-action" onClick={() => onEdit(asset)}>Edit note</button></footer>
       </article>)}</div> : <Empty icon={Database} title="No matching assets" description="Assigned resources for this team appear here."/>}</DashboardRows>
@@ -70,7 +71,7 @@ export function LeadSessions({ data, person, asset, ...filters }) {
   const rows = data.sessions.filter(s => matches(filters.query, person(s.userId), asset(s.assetId), s.databaseName) && (filters.filter === 'all' || sessionStatus(s) === filters.filter));
   return <div className="rw-stack">
     <Stats items={[{ label: 'Active connections', value: running, icon: Monitor }, { label: 'Recent connections', value: data.sessions.length, icon: Database }, { label: 'Recent sign-ins', value: data.logins?.length || 0, icon: ShieldCheck }]}/>
-    <Panel title="Connection monitoring" description="Up to 200 recent connections to team assets." action={<Filters {...filters} options={{ all: 'All statuses', active: 'Active', ended: 'Ended', expired: 'Expired' }} subject="connections"/>}>
+    <Panel title="Asset sessions" description="Up to 200 recent connections to team assets." action={<Filters {...filters} options={{ all: 'All statuses', active: 'Active', ended: 'Ended', expired: 'Expired' }} subject="sessions"/>}>
       <DashboardRows rows={rows} label="Team connections" filterKey={`${data.team.id}/${filters.query}/${filters.filter}`}>{page => <Table columns={sessionColumns} empty="No matching connections" rows={page.map(s => [
         <strong>{person(s.userId)}</strong>, asset(s.assetId), s.databaseName || '—', date(s.createdAt), date(s.endedAt || effectiveExpiry(s)), s.commandCount, <Badge value={sessionStatus(s)}/>,
       ])}/>}</DashboardRows>
@@ -80,7 +81,7 @@ export function LeadSessions({ data, person, asset, ...filters }) {
 }
 
 export function LeadSignIns({ data }) {
-  return <Panel title="Team sign-ins">
+  return <Panel title="Sign-in history">
     <DashboardRows rows={data.logins || []} label="Team sign-ins" filterKey={data.team.id}>{page =>
       <Table columns={['Member', 'Started', 'Expires', 'Status']} rows={page.map(login => [
         <strong>{login.user.displayName}</strong>, date(login.createdAt), date(login.expiresAt), <Badge value={login.status}/>,
@@ -102,7 +103,7 @@ export function LeadReports({ data, person, asset, period, setPeriod }) {
     { label: 'Requests submitted', value: requests.length, icon: ClipboardCheck },
   ];
   return <div className="rw-stack">
-    <Panel title="Reporting period" description="Based on the latest 200 connections and 200 requests for this team." action={<select className="rw-search" aria-label="Reporting period" value={period} onChange={e => setPeriod(e.target.value)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>}><Stats items={totals}/></Panel>
+    <Panel title="Activity summary" description="Based on the latest 200 connections and 200 requests for this team." action={<select className="rw-search" aria-label="Reporting period" value={period} onChange={e => setPeriod(e.target.value)}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>}><Stats items={totals}/></Panel>
     <Panel title="Request outcomes" action={<button className="rw-action" disabled={!requests.length} onClick={requestReport}><Download size={14}/> Export requests</button>}><Distribution rows={outcomes} totalLabel="Requests"/></Panel>
     <Panel title="Activity by member" action={<button className="rw-action rw-primary" disabled={!sessions.length} onClick={report}><Download size={14}/> Export connections</button>}>
       <DashboardRows rows={data.members} label="Member activity" filterKey={`${data.team.id}/${period}`}>{page => <Table columns={['Member', 'Connections', 'Commands', 'Active now']} empty="No team members" rows={page.map(m => {

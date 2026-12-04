@@ -1,7 +1,7 @@
 .operation-progress {
   display: grid;
   gap: 7px;
-  color: #155968;
+  color: var(--app-ink);
   font-size: 12px;
   font-weight: 600;
 }
@@ -9,14 +9,14 @@
   height: 4px;
   overflow: hidden;
   border-radius: 8px;
-  background: #dbe8e4;
+  background: var(--app-subtle);
 }
 .operation-progress-track i {
   display: block;
   width: 40%;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #155968, #53b59d);
+  background: var(--app-ink);
   animation: pam-progress 1.25s ease-in-out infinite;
 }
 @keyframes pam-progress {

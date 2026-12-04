@@ -1,6 +1,8 @@
-import { ChevronRight, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ChevronRight, RefreshCw, ShieldCheck } from 'lucide-react';
 import SolutionFooter from "../../components/SolutionFooter";
-import kubernesisLogo from '../../assets/kubernesis-logo.png';
+import ProductBrand from '../../components/ProductBrand';
+import AccountMenu from '../../components/AccountMenu';
+import WorkspaceCompany from '../../components/WorkspaceCompany';
 import './workspace.css';
 
 export function Empty({ icon: Icon = ShieldCheck, title, description, action }) {
@@ -23,43 +25,67 @@ export function Panel({ title, description, action, children }) {
   return <section className="rw-panel"><div className="rw-panel-head"><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</div>{children}</section>;
 }
 
-export function Table({ columns, rows, empty = 'Nothing here yet' }) {
-  return <div className="rw-table-wrap"><table className="rw-table"><thead><tr>{columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, i) => <td key={i}>{cell}</td>)}</tr>)}</tbody></table>{!rows.length && <Empty title={empty} description="New activity will appear here when available."/>}</div>;
+export function Table({ columns, rows, empty = 'Nothing here yet', stacked = false }) {
+  return <div className={'rw-table-wrap' + (stacked ? ' se-stacked-table' : '')}>
+    <table className="rw-table" role={stacked ? 'table' : undefined}>
+      <thead role={stacked ? 'rowgroup' : undefined}><tr role={stacked ? 'row' : undefined}>{columns.map(column =>
+        <th key={column} scope="col" role={stacked ? 'columnheader' : undefined}>{column}</th>)}</tr></thead>
+      <tbody role={stacked ? 'rowgroup' : undefined}>{rows.map((row, index) => <tr key={index} role={stacked ? 'row' : undefined}>
+        {row.map((cell, i) => <td key={i} role={stacked ? 'cell' : undefined}>
+          {stacked && <span className="se-cell-label" aria-hidden="true">{columns[i]}</span>}
+          {stacked ? <div className="se-cell-value">{cell}</div> : cell}
+        </td>)}
+      </tr>)}</tbody>
+    </table>
+    {!rows.length && <Empty title={empty} description="New activity will appear here when available."/>}
+  </div>;
 }
 
-export default function WorkspaceShell({ role, name, email, tabs, tab, setTab, title, description, pending = 0, busy, error, notice, onRefresh, onLogout, toolbar, children, className = '', headerSearch, sidebarContent }) {
-  const initials = (name || email || 'U').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+export default function WorkspaceShell({ role, name, email, companyName, tabs, tab, setTab, title, description, pending = 0, busy, error, notice, onRefresh, onLogout, toolbar, children, className = '', headerSearch, sidebarContent }) {
+  const PageIcon = tabs.find(item => item.label === tab)?.icon;
+  const profileTab = tabs.find(item => item.label === 'Profile');
+  const accountActions = onRefresh
+    ? [{ label: 'Refresh workspace', icon: RefreshCw, onSelect: onRefresh, disabled: busy }]
+    : [];
   return <div className={'rw-shell ' + className}>
     <a className="rw-skip-link" href="#workspace-content">Skip to content</a>
     <aside className="rw-sidebar">
-      <a href={role === 'Team Lead' ? '/?role=Lead' : '/user/dashboard'} className="rw-brand"><span>{role === 'Team Lead' ? <img src={kubernesisLogo} alt="" width="25" height="25"/> : <ShieldCheck size={23}/>}</span><div>KSPLPAM<small>Privileged access</small></div></a>
+      <ProductBrand href={role === 'Team Lead' ? '/?role=Lead' : '/user/dashboard'} className="rw-brand" />
       <div className="rw-role">{role} workspace</div>
+      <select className="workspace-mobile-nav" aria-label={role + ' navigation'} value={tab} onChange={event => setTab(event.target.value)}>
+        {tabs.map(({ label }) => <option key={label} value={label}>
+          {label}{pending > 0 && ['Requests & Approvals', 'My Requests'].includes(label) ? ' (' + pending + ')' : ''}
+        </option>)}
+      </select>
       <nav aria-label={role + ' navigation'}>{tabs.map(({ label, icon: Icon, href }) => {
-        const content = <><Icon size={18}/><span>{label}</span>{['Requests & Approvals', 'My Requests'].includes(label) && pending > 0 && <b>{pending}</b>}{tab === label && <ChevronRight size={14}/>}</>;
+        const content = <><Icon size={18} aria-hidden="true"/><span>{label}</span>{['Requests & Approvals', 'My Requests'].includes(label) && pending > 0 && <b>{pending}</b>}{tab === label && <ChevronRight size={14} aria-hidden="true"/>}</>;
         return href
           ? <a key={label} href={href} aria-current={tab === label ? 'page' : undefined} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); setTab(label); } }}>{content}</a>
-          : <button key={label} aria-current={tab === label ? 'page' : undefined} onClick={() => setTab(label)}>{content}</button>;
+          : <button type="button" key={label} aria-current={tab === label ? 'page' : undefined} onClick={() => setTab(label)}>{content}</button>;
       })}</nav>
       {sidebarContent}
-      {role !== 'User' && <div className="rw-sidebar-footer"><ShieldCheck size={17}/><div>Secure by default<small>Access follows your assigned scope</small></div></div>}
+      <WorkspaceCompany name={companyName} className="hidden md:block" />
     </aside>
     <div className="rw-body">
       <header className="rw-topbar">
         <div className="rw-breadcrumb">Workspace <ChevronRight size={13}/><strong>{tab}</strong></div>
         {headerSearch}
         <div className="rw-topbar-actions">
-          <button aria-label="Refresh workspace" title="Refresh workspace" disabled={busy} onClick={onRefresh}><RefreshCw size={16} className={busy ? 'rw-spin' : ''}/></button>
-          <span className="rw-avatar">{initials}</span><div className="rw-identity"><strong>{name || 'Welcome'}</strong><small>{role}</small></div>
-          <button aria-label="Sign out" title="Sign out" onClick={onLogout} disabled={busy}><LogOut size={17}/></button>
+          <AccountMenu name={name} email={email} role={role} onSignOut={onLogout} actions={accountActions}
+            onProfile={profileTab ? () => setTab(profileTab.label) : undefined} />
         </div>
       </header>
       <main id="workspace-content" tabIndex={-1} className="rw-main">
-        <div className="rw-page-head"><div><h1>{title || tab}</h1>{tab!=='Dashboard'&&description&&<p>{description}</p>}</div>{toolbar}</div>
+        <div className="rw-page-head"><div className="workspace-page-title">
+          {PageIcon && <span className="workspace-page-icon"><PageIcon size={20} aria-hidden="true"/></span>}
+          <div><h1>{title || tab}</h1>{tab!=='Dashboard'&&description&&<p>{description}</p>}</div>
+        </div>{toolbar}</div>
         {error && <div role="alert" className="rw-message rw-error">{error}</div>}
         {notice && <div role="status" className="rw-message">{notice}</div>}
         {busy && <p role="status" className="rw-loading">Updating workspace...</p>}
         {children}
       </main>
+      <WorkspaceCompany name={companyName} className="md:hidden" />
       <SolutionFooter />
     </div>
   </div>;

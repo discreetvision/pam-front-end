@@ -9,6 +9,7 @@ import { workspaceApi, active } from '../workspace/workspaceApi';
 import useUserRoute, { navigateUser } from './useUserRoute';
 import { userPaths, withQuery, connectionPath } from './userRoutes.mjs';
 import { UserDashboard, UserAssets, UserRequests, UserSessions, UserProfile, UserRequestForm } from './UserWorkspaceViews';
+import SessionEvidence from '../workspace/SessionEvidence';
 import { UserLink, LoadingCards } from './UserWorkspaceUi';
 import './user-workspace.css';
 
@@ -37,6 +38,7 @@ export default function UserWorkspace({ token, data, sessions, busy: connectionB
   const [connectionChoice,setConnectionChoice]=useState(null);
   useModalFocus(!!connectionChoice,()=>setConnectionChoice(null),false);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [sessionView, setSessionView] = useState(() => new URLSearchParams(window.location.search).has('auditEvent') ? 'audit' : 'sessions');
 
   useEffect(() => {
     let live = true;
@@ -83,7 +85,7 @@ export default function UserWorkspace({ token, data, sessions, busy: connectionB
   const filters = fields => navigateUser(withQuery(userPaths[route.tab], {
     q: route.search, status: route.status, view: route.view, ...fields,
   }), { replace: Object.hasOwn(fields, 'q') });
-  const openConnection = resource => setConnectionChoice(resource);
+  const openConnection = resource => resource.asset.protocol === "SSH" ? navigateUser(connectionPath(resource.id)) : setConnectionChoice(resource);
   const chooseInterface = mode => {navigateUser(connectionPath(connectionChoice.id,null,mode));setConnectionChoice(null);};
   const assetName = id => resources.find(resource => resource.assetId === id)?.asset.name || workspace?.requestAssets.find(asset => asset.id === id)?.name || requests.find(r=>r.assetId===id)?.resourceName || 'Previously assigned asset';
   const assetLookup = data?.resources.find(resource => resource.id === route.assetId);
@@ -91,7 +93,7 @@ export default function UserWorkspace({ token, data, sessions, busy: connectionB
 
   return <WorkspaceShell
     className="user-panel"
-    role="User" name={data?.user.displayName} email={data?.user.email}
+    role="User" name={data?.user.displayName} email={data?.user.email} companyName={data?.user.organizationName}
     tabs={tabs} tab={route.tab} setTab={navigate} title={title}
     description={route.newRequest ? undefined : descriptions[route.tab]} pending={pending.length}
     busy={refreshing || saving} error={error || connectionError} notice={notice}
@@ -114,7 +116,8 @@ export default function UserWorkspace({ token, data, sessions, busy: connectionB
           }
         }}/>
         : <UserRequests {...{ requests, route, filters, assetName, saving }} loading={!workspace} onCancel={id => act(() => workspaceApi('/api/v1/user/'+(requests.find(r=>r.id===id)?.smart?'smart-groups/':'')+'requests/' + id + '/cancel', token, 'POST', {}))}/>)}
-      {route.tab === 'My Sessions' && <UserSessions {...{ sessions, route, filters, assetName }} loading={!data}/>}
+      {route.tab === 'My Sessions' && !route.sessionId && <SessionEvidence token={token} role="user" mode={sessionView} selectable revision={revision} onViewChange={setSessionView}/>}
+      {route.tab === 'My Sessions' && (route.sessionId || sessionView === 'sessions') && <UserSessions {...{ sessions, route, filters, assetName }} loading={!data}/>}
       {route.tab === 'Profile' && <UserProfile {...{ data, workspace, saving }} onPreferences={preferences => act(() => workspaceApi('/api/v1/user/preferences', token, 'PUT', preferences))} onPassword={async body => { if (await act(() => workspaceApi('/api/v1/user/profile/password', token, 'POST', body))) onPasswordChanged(); }}/ >}
     </>}
   </WorkspaceShell>;

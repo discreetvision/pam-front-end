@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight, ClipboardCheck, Clock3, Download, Monitor, Users } from 'lucide-react';
 import DashboardRows from '../../components/DashboardRows';
+import { ChartCard, Lollipops } from '../pam/DashboardCharts';
 import { Panel, Table } from './WorkspaceShell';
 import { date, downloadReport, workspaceApi } from './workspaceApi';
 import useModalFocus from './useModalFocus';
@@ -41,11 +42,12 @@ export default function TeamLeadDashboard({ token, revision, onGroups }) {
 
   async function submit(event) {
     event.preventDefault();
+    const duration = new FormData(event.currentTarget).get('approvalMinutes');
     setBusy(true);
     setError('');
     try {
       const result = dialog.request
-        ? await workspaceApi('/api/v1/admin/smart-groups/requests/' + dialog.request.id + '/decision', token, 'POST', { decision: dialog.action, note: reason })
+        ? await workspaceApi('/api/v1/admin/smart-groups/requests/' + dialog.request.id + '/decision', token, 'POST', { decision: dialog.action, note: reason, ...(duration ? { durationMinutes: Number(duration) } : {}) })
         : await workspaceApi(endpoint + '/requests', token, 'POST', { kind: dialog.action, reason, ...(userId ? { userId } : {}) });
       setNotice(result.message);
       setDialog(null);
@@ -92,7 +94,7 @@ export default function TeamLeadDashboard({ token, revision, onGroups }) {
         <Table columns={['Member / asset', 'Reason', 'Requested window', 'Actions']} rows={rows.map(row => [
           <div className="lead-request-label"><strong>{row.member}</strong><span>{row.asset} · {row.level}</span>
             {row.urgent && <span className="lead-urgent">Urgent</span>}{row.waiting && <span className="lead-waiting">Waiting 4+ hours</span>}</div>,
-          <div className="lead-request-label"><span>{row.reason}</span>{row.informationRequested && <small>More information requested</small>}</div>,
+          <div className="lead-request-label"><span>{row.reason}</span>{row.ticket && <small>Ticket {row.ticket}</small>}{row.informationRequested && <small>More information requested</small>}</div>,
           <div className="lead-request-label"><strong>{row.durationMinutes ? row.durationMinutes + ' min' : '—'}</strong><small>{date(row.createdAt)}</small></div>,
           <div className="rw-inline">{Object.entries(decisions).map(([action, label]) =>
             <button key={action} className={'rw-action' + (action === 'approve' ? ' rw-primary' : '')}
@@ -102,19 +104,22 @@ export default function TeamLeadDashboard({ token, revision, onGroups }) {
     </Panel></div>
 
     <div className="lead-dashboard-columns">
+      <ChartCard title="Group activity snapshot" subtitle="Current sessions and work needing attention">
+        <Lollipops rows={metrics.filter(([, , , id]) => id !== 'lead-access').map(([label, count]) => ({ label, count }))} />
+      </ChartCard>
       <div id="lead-live"><Panel title="Live activity" action={<span className="lead-panel-count">{data.liveCount}</span>}>
         <DashboardRows rows={data.live} label="Live sessions" hideSinglePage>{rows =>
           <Table columns={['Member', 'Asset', 'Connected since']} rows={rows.map(row => [row.member, row.asset, date(row.startedAt)])}
             empty="No active sessions"/>}
         </DashboardRows>
       </Panel></div>
-      <div id="lead-alerts"><Panel title="Alerts" description="Recent policy, connection and access signals">
+    </div>
+    <div id="lead-alerts"><Panel title="Alerts" description="Recent policy, connection and access signals">
         <DashboardRows rows={data.alerts} label="Alerts" hideSinglePage>{rows =>
           <Table columns={['Signal', 'Member', 'Asset', 'Time']} rows={rows.map(row => [row.title, row.member, row.asset, row.at ? date(row.at) : '—'])}
             empty="No alerts in scope"/>}
         </DashboardRows>
-      </Panel></div>
-    </div>
+    </Panel></div>
 
     <div id="lead-access"><Panel title="Access by asset group"
       action={<button className="rw-action" onClick={onGroups}>Open Smart Groups<ArrowUpRight size={14} aria-hidden="true"/></button>}>
@@ -163,6 +168,9 @@ export default function TeamLeadDashboard({ token, revision, onGroups }) {
         <button className="rw-action" disabled={busy} onClick={() => setDialog(null)}>Close</button></div>
       <form className="rw-form" onSubmit={submit}>
         {dialog.request && <p>{dialog.request.member} · {dialog.request.asset}</p>}
+        {dialog.action === 'approve' && dialog.request?.approvalLimit >= 5 && <label>Approved minutes
+          <input name="approvalMinutes" type="number" min={5} max={dialog.request.approvalLimit} step={1} defaultValue={dialog.request.approvalLimit} required disabled={busy} />
+        </label>}
         {dialog.action === 'access_help' && <label>Member<select required value={userId} onChange={event => setUserId(event.target.value)}>
           <option value="">Choose a member</option>{data.members.map(member => <option value={member.id} key={member.id}>{member.name}</option>)}
         </select></label>}

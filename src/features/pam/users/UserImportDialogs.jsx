@@ -16,14 +16,14 @@ const fields = [
   ['notes', false, 'Up to 2,000 characters.'],
 ];
 const columnNames = { email: 'personal_email', displayName: 'display_name', firstName: 'first_name', lastName: 'last_name', companyEmail: 'company_email', jobTitle: 'job_title', employeeId: 'employee_id', timeZone: 'time_zone' };
-export function Modal({ title, subtitle, children, onClose, footer }) {
+export function Modal({ title, subtitle, children, onClose, footer, className = '' }) {
   const ref = useRef(null), id = useId();
   useEffect(() => {
     const dialog = ref.current; const previousOverflow = document.body.style.overflow;
     dialog.showModal(); document.body.style.overflow = 'hidden';
     return () => { dialog.close(); document.body.style.overflow = previousOverflow; };
   }, []);
-  return <dialog ref={ref} aria-labelledby={id} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }} className="users-import-dialog rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl"><div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5"><div><h2 id={id} className="text-lg font-semibold tracking-tight">{title}</h2>{subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}</div><button type="button" autoFocus aria-label="Close dialog" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-[#155968]" onClick={onClose}><X size={18}/></button></div><div className="users-import-dialog-body p-6">{children}</div><div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-4">{footer || <button className={primary} onClick={onClose}>Done</button>}</div></dialog>;
+  return <dialog ref={ref} aria-labelledby={id} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }} className={'users-import-dialog rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl ' + className}><div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5"><div><h2 id={id} className="text-lg font-semibold tracking-tight">{title}</h2>{subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}</div><button type="button" autoFocus aria-label="Close dialog" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-[#155968]" onClick={onClose}><X size={18}/></button></div><div className="users-import-dialog-body p-6">{children}</div><div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-4">{footer || <button className={primary} onClick={onClose}>Done</button>}</div></dialog>;
 }
 export function FieldGuide({ onClose }) {
   return <Modal title="File column guide" subtitle="3 required columns · 11 optional columns" onClose={onClose}>

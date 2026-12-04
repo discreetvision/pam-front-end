@@ -28,7 +28,7 @@ export default function PamOverview({ accessToken }) {
   },[accessToken,revision]);
   const total = data?.categories.reduce((n,r)=>n+r.total,0), active = data?.categories.reduce((n,r)=>n+r.active,0), users = data ? Object.values(data.users).reduce((n,v)=>n+v,0) : null;
   const recent = data ? showFailures ? data.recentFailures : data.recentCommands : [];
-  const metrics = [['PAM users',users,Users,'#6577c6','/users'],['Vault accounts',total,KeyRound,'#00758f','/accounts'],['Registered assets',data?.assets,Boxes,'#24886f','/connections/assets'],['Access assignments',data?.assignments,ShieldCheck,'#a16b2d','/connections/account-assignments']];
+  const metrics = [['PAM users',users,Users,'#6577c6','/users'],['Vault accounts',total,KeyRound,'#00758f','/accounts'],['Registered assets',data?.assets,Boxes,'#24886f','/connections/assets'],['Access assignments',data?.assignments,ShieldCheck,'#a16b2d','/smart-groups/assignments']];
   return <div className="pam-overview">
     <header className="po-hero"><div><h1>PAM analytics</h1></div><div className="po-hero-actions"><span className="po-live"><i/>{data ? 'Live overview' : 'Connecting'}</span><button aria-label="Refresh PAM overview" disabled={loading} onClick={()=>setRevision(n=>n+1)}><RefreshCw size={16} className={loading?'animate-spin':''}/></button><button onClick={()=>navigateBrowser('/connections')}>Open connections <ArrowUpRight size={15}/></button></div></header>
     {error && <p role="alert" className="po-error">{error}{data?' Showing the last successful snapshot.':''}</p>}

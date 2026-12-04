@@ -153,6 +153,36 @@
 .sg-task-card summary { cursor: pointer; }
 .sg-task-card ul { margin: 6px 0 0; padding-inline-start: 18px; list-style: disc; }
 .sg-task-card button { justify-self: start; }
+.sg-admin-requests .lead-approval-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.sg-admin-requests .lead-workflow-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+}
+.sg-admin-requests .lead-workflow-switch button[aria-pressed="true"] {
+  background: #155968;
+  color: #fffff0;
+}
+.sg-admin-requests .lead-workflow-switch button span {
+  font-variant-numeric: tabular-nums;
+  padding-inline: 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+}
+.sg-admin-requests .sg-request-search { display: flex; align-items: center; gap: 8px; }
+.sg-request-summary { min-width: 130px; max-width: 280px; white-space: normal; overflow-wrap: anywhere; }
+.sg-request-summary small:first-of-type { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sg-request-details { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 12px; }
 @media (max-width: 640px) {
   .lead-workspace .sg-embedded-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

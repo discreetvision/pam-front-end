@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, Globe, Terminal, X } from 'lucide-react';
 import { Panel } from './WorkspaceShell';
 import { workspaceApi } from './workspaceApi';
@@ -18,11 +18,12 @@ const allowed = (resource, mode) => resource.accounts.some(account => {
   return policy?.enabled && policy.modes?.includes(mode);
 });
 
-export default function LeadAssets({ token, revision }) {
+export default function LeadAssets({ token, revision, onOpenRequests }) {
   const [data, setData] = useState(null);
   const [assetKey, setAssetKey] = useState('');
   const [detail, setDetail] = useState(null);
   const [detailError, setDetailError] = useState('');
+  const [runtimeError, setRuntimeError] = useState('');
   const [chooser, setChooser] = useState(null);
   const [connection, setConnection] = useState(null);
   const [dialog, setDialog] = useState(null);
@@ -38,9 +39,23 @@ export default function LeadAssets({ token, revision }) {
 
   useEffect(() => {
     let live = true;
-    Promise.all([assets, runtime + '/resources', runtime + '/sessions', runtime + '/requests'].map(path => workspaceApi(path, token)))
-      .then(([inventory, { resources }, { sessions }, { requests }]) => {
-        if (live) { setData({ inventory, resources, sessions, requests }); setError(''); }
+    Promise.allSettled([assets, runtime + '/resources', runtime + '/sessions', runtime + '/requests'].map(path => workspaceApi(path, token)))
+      .then(([inventory, resources, sessions, requests]) => {
+        if (!live) return;
+        if (inventory.status === 'rejected') {
+          setData(null);
+          setError(inventory.reason.message);
+          return;
+        }
+        setData({
+          inventory: inventory.value,
+          resources: resources.value?.resources || [],
+          sessions: sessions.value?.sessions || [],
+          requests: requests.value?.requests || [],
+        });
+        const failed = [resources, sessions, requests].find(result => result.status === 'rejected');
+        setRuntimeError(failed ? 'Personal connections or request history could not load. ' + failed.reason.message : '');
+        setError('');
       })
       .catch(cause => {
         if (live) { setData(null); setError(cause.message); }
@@ -104,8 +119,6 @@ export default function LeadAssets({ token, revision }) {
         });
       } else if (dialog.action === 'disconnect' || dialog.action === 'cancel') {
         response = await post(runtime + (dialog.action === 'disconnect' ? '/sessions/' + dialog.id + '/end' : '/requests/' + dialog.id + '/cancel'));
-      } else {
-        response = await post(smart + '/requests/' + dialog.id + '/decision', { decision: dialog.action, note: reason });
       }
       setNotice(response.message || 'Change saved.');
       setDialog(null);
@@ -121,15 +134,15 @@ export default function LeadAssets({ token, revision }) {
   const selectedAsset = data?.inventory.assets.find(asset => asset.key === assetKey);
   const adminRequest = dialog?.kind && !(dialog.intent === 'keep' && dialog.group?.canReview);
   const needsReason = !!dialog?.kind;
-  const showsNote = needsReason || ['approve', 'reject'].includes(dialog?.action);
 
-  if (!data) return error ? <Panel title="My asset">
+  if (!data) return error ? <Panel title="My Assets">
     <p className="rw-message rw-error" role="alert">{error}</p>
     <button className="rw-action" onClick={() => { setError(''); reload(); }}>Retry</button>
   </Panel> : <p className="rw-loading" role="status">Loading assigned assets…</p>;
 
   return <div className="rw-stack lead-assets">
     {error && !dialog && <p className="rw-message rw-error" role="alert">{error}</p>}
+    {runtimeError && <div className="rw-message rw-error" role="alert">{runtimeError} <button className="rw-action" onClick={reload}>Retry</button></div>}
     {notice && <p className="rw-message" role="status">{notice}</p>}
     <div hidden={!!assetKey || !!connection}>
       <LeadAssetInventory data={data.inventory} onDetails={openAsset} onRequest={openDialog}/>
@@ -138,13 +151,14 @@ export default function LeadAssets({ token, revision }) {
       <button className="rw-action" onClick={() => setConnection(null)}><ArrowLeft size={15}/> Back to asset details</button>
       <LeadAssetConsole key={connection.resourceId + ':' + connection.mode + ':' + (connection.session?.id || '')}
         resource={selected} resourceName={connection.resourceName} mode={connection.mode}
-        initialSession={connection.session} api={api} onRefresh={reload}/>
+        initialSession={connection.session} api={api} token={token} onRefresh={reload}/>
     </> : assetKey && <>
-      <button className="rw-action" onClick={() => { setAssetKey(''); setDetail(null); }}><ArrowLeft size={15}/> Back to My asset</button>
-      {detailError ? <Panel title="Asset details"><p className="rw-message rw-error" role="alert">{detailError}</p></Panel>
-        : selectedAsset && <LeadAssetDetails key={assetKey} asset={selectedAsset} {...{ detail, token, busy }}
-          inventory={data.inventory} personal={data} onConnect={setChooser} onResume={(resource, session) => openConnection(resource, session.mode, session)}
-          onRefresh={reload} onRequest={openDialog} onAction={openDialog}/>}
+      <button className="rw-action" onClick={() => { setAssetKey(''); setDetail(null); }}><ArrowLeft size={15}/> Back to My Assets</button>
+      {detailError ? <Panel title="Asset details" action={<button className="rw-action" onClick={reload}>Retry</button>}><p className="rw-message rw-error" role="alert">{detailError}</p></Panel>
+        : selectedAsset ? <LeadAssetDetails key={assetKey} asset={selectedAsset} {...{ detail, token, busy, onOpenRequests }}
+          inventory={data.inventory} personal={data} onConnect={resource => resource.asset.protocol === 'SSH' ? openConnection(resource, 'terminal') : setChooser(resource)} onResume={(resource, session) => openConnection(resource, session.mode, session)}
+          onRefresh={reload} onRequest={openDialog} onAction={openDialog}/>
+          : <Panel title="Asset details"><p className="rw-message">This asset is no longer in your inventory.</p></Panel>}
     </>}
 
     {chooser && <div className="rw-modal-backdrop"><section className="rw-modal" role="dialog" aria-modal="true" aria-labelledby="lead-connection-choice">
@@ -166,7 +180,7 @@ export default function LeadAssets({ token, revision }) {
         {dialog.kind === 'access_help' && <label>Member<select required value={member} onChange={event => setMember(event.target.value)}>
           <option value="">Choose a member</option>{data.inventory.people.filter(person => person.active).map(person =>
             <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
-        {showsNote && <label>{needsReason ? 'Business reason' : 'Review note'}<textarea required={needsReason} minLength={needsReason ? 10 : undefined}
+        {needsReason && <label>Business reason<textarea required minLength={10}
           maxLength={1000} rows={4} value={reason} onChange={event => setReason(event.target.value)}/></label>}
         {dialog.path && <p>This affects the selected assignment for {dialog.member.name}. Active sessions on that assignment will end.</p>}
         {error && <p className="rw-message rw-error" role="alert">{error}</p>}

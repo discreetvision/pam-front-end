@@ -1,73 +1,148 @@
+import { protocolLabel } from '../../../utils/protocolLabels';
+import { sessionLocation } from "../../workspace/browserLocation";
 import { useEffect, useState } from 'react';
-import { Plus, RefreshCw, ShieldCheck } from 'lucide-react';
-import { connectionPaths } from '../routes.mjs';
+import { Cable, Monitor, Plus, RefreshCw, ShieldCheck, Terminal } from 'lucide-react';
 import { navigateBrowser, useBrowserRoute } from '../useBrowserRoute';
 import { Modal } from '../users/UserImportDialogs';
 import { Field, primary, secondary } from '../users/UserUi';
 import { connectionApi } from './connectionApi';
 import AssetForm from './AssetForm';
+import VaultOnboardingForm, { VaultOnboardingStatus } from './VaultOnboardingForm';
 import AccountConnectionInventory from './AccountConnectionInventory';
 import AwsCloudWorkspace from '../AwsCloudWorkspace';
 import './connections.css';
 import ConnectionNavigation from './ConnectionNavigation';
-import UserAccessPolicy from './UserAccessPolicy';
-import { AssetsPanel, AssignmentsPanel, SessionsPanel } from './ConnectionPanels';
+import ConnectionRecordingDialog from './ConnectionRecordingDialog';
+import LiveSessionVideoDialog from './LiveSessionVideoDialog';
+
+import { AssetsPanel, GatewayAccounts, SessionDetails, SessionsPanel } from './ConnectionPanels';
 export default function ConnectionsWorkspace({ accessToken }) {
   const { connectionView: view, awsAccountId } = useBrowserRoute();
-  const [assetTab, setAssetTab] = useState('resources');
+  const [vaultOnboarding, setVaultOnboarding] = useState({ enabled: false, status: 'unconfigured' });
   const [data, setData] = useState({ assets: [], total: 0, counts: {} }), [catalog, setCatalog] = useState({ assets: [], accounts: [], users: [] }), [sessions, setSessions] = useState([]), [capability, setCapability] = useState(false);
+  const [sessionGroups, setSessionGroups] = useState([]);
   const [query, setQuery] = useState(''), [search, setSearch] = useState(''), [protocol, setProtocol] = useState('All'), [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [modal, setModal] = useState(null);
-  const [resourceToRegister, setResourceToRegister] = useState('');
-  const [assignmentAsset, setAssignmentAsset] = useState(null);
-  const [assetId, setAssetId] = useState(''), [subject, setSubject] = useState(''), [launchAccount, setLaunchAccount] = useState('');
+  const [launchAccount, setLaunchAccount] = useState('');
+  const [recording, setRecording] = useState(null);
   const api = (path = '', method, body) => connectionApi(accessToken, path, method, body);
   useEffect(() => {
     if (view === 'aws') return;
     let active = true; setLoading(true); setError('');
-    Promise.all([api(`?${new URLSearchParams({ query: search, protocol, page: String(page) })}`), api('/catalog'), api('/sessions'), api('/capabilities'), api('/mysql/sessions'), api('/mongodb/sessions'), api('/sql/sessions'), api('/user-sessions')]).then(([list, options, remote, capabilities, mysql, mongo, sql, pamUsers]) => { if (active) { setData(list); setCatalog(options); setSessions([...pamUsers.sessions, ...sql.sessions, ...remote.sessions, ...mysql.sessions.map(session => ({ ...session, kind: 'mysql' })), ...mongo.sessions.map(session => ({ ...session, kind: 'mongodb' }))].sort((a,b) => new Date(b.createdAt)-new Date(a.createdAt))); setCapability(capabilities.gatewayConfigured); } }).catch(err => { if (active) setError(err.message); }).finally(() => { if (active) setLoading(false); });
+    const main = view === 'sessions' ? api('/sessions/history').then(history => {
+      if (active) { setSessions(history.sessions); setSessionGroups(history.groups); }
+    }) : Promise.all([api(`?${new URLSearchParams({ query: search, protocol, page: String(page) })}`), api('/catalog')]).then(([list, options]) => {
+      if (active) { setData(list); setCatalog(options); }
+    });
+    main.catch(err => { if (active) setError(err.message); }).finally(() => { if (active) setLoading(false); });
+    api('/capabilities').then(capabilities => {
+      if (!active) return;
+      setCapability(capabilities.gatewayConfigured);
+      setVaultOnboarding({ enabled: capabilities.vaultOnboarding, status: capabilities.vaultStatus || 'unconfigured' });
+    }).catch(() => {
+      if (!active) return;
+      setCapability(false);
+      setVaultOnboarding(previous => previous.status === 'unconfigured' ? previous : { ...previous, status: 'unavailable' });
+    });
     return () => { active = false; };
   }, [accessToken, search, protocol, page, revision, view]);
   useEffect(() => { const timer = setInterval(() => { if (document.visibilityState === 'visible') setRevision(value => value + 1); }, 30000); return () => clearInterval(timer); }, []);
-  useEffect(() => { setSubject(''); }, [view]);
   async function act(work, message) { setBusy(true); setError(''); setNotice(''); try { await work(); setNotice(message || 'Changes saved.'); setModal(null); setRevision(value => value + 1); } catch (err) { setError(err.message); } finally { setBusy(false); } }
-  const selectedAsset = catalog.assets.find(asset => asset.id === assetId);
-  const currentAsset = assignmentAsset?.id === assetId ? assignmentAsset : data.assets.find(asset => asset.id === assetId);
-  useEffect(() => { let active = true; setAssignmentAsset(null); if (assetId) api('/assets/'+assetId).then(result => { if (active) setAssignmentAsset(result.asset); }).catch(err => { if (active) setError(err.message); }); return () => { active = false; }; }, [assetId, accessToken, revision]);
-  const selectedAccounts = currentAsset?.assignments.filter(link => link.kind === 'account') || [];
-  const selectedUsers = currentAsset?.assignments.filter(link => link.kind === 'user') || [];
   const subjectName = link => link.kind === 'user' ? catalog.users.find(user => user.id === link.subjectId)?.displayName || 'Unavailable user' : catalog.accounts.find(account => account.id === link.subjectId && account.type === link.accountType)?.title || 'Unavailable account';
-  function pickAsset(id) { setAssetId(id); setSubject(''); const item = catalog.assets.find(asset => asset.id === id); setSearch(item?.host || ''); setQuery(item?.host || ''); setProtocol('All'); setPage(1); }
   function openLaunch(asset) { setLaunchAccount(''); setModal({ type: 'launch', asset }); setError(''); }
   async function launch() {
     if (!launchAccount || busy) return;
-    const popup = window.open('about:blank', '_blank');
-    if (!popup) { setError('Allow popups for this site to open the remote session.'); return; }
-    popup.opener = null; popup.document.title = 'Opening secure session'; popup.document.body.textContent = 'Authorizing remote session…';
-    await act(async () => { try { const result = await api(`/assets/${modal.asset.id}/launch`, 'POST', { assignmentId: launchAccount }); popup.location.replace(result.launchUrl); } catch (err) { popup.close(); throw err; } }, 'Gateway access authorized. The gateway window will show the actual connection result.');
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await api(`/assets/${modal.asset.id}/launch`, 'POST', { assignmentId: launchAccount, ...await sessionLocation() });
+      window.location.assign(result.launchUrl);
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
-  async function viewAudit(id, kind) { setBusy(true); setError(''); try { const result = await api(kind === 'pam_user' ? '/user-sessions/'+id+'/events' : '/'+kind+'/sessions/'+id+'/events'); setModal({ type: 'audit', events: result.events }); } catch (err) { setError(err.message); } finally { setBusy(false); } }
   function remove(kind, id, label) { setError(''); setModal({ type: 'delete', kind, id, label }); }
+  const [title, description, ViewIcon] = {
+    connections: ['Make Connection', 'Launch a session with a saved account.', Cable],
+    assets: ['All Asset', 'Saved resources and managed destinations.', Monitor],
+    sessions: ['Sessions', 'Live connections and recording history.', Terminal],
+  }[view] || ['All Asset', '', Monitor];
+
   return <div className={"connections-workspace pam-users connection-view-"+view}>
-    {view !== 'aws' && <header className="connection-header"><div><span className="connection-kicker">ACCESS WORKSPACE</span><h1>{{ connections: 'Connections', assets: 'Assets', accounts: 'Account assignments', users: 'User assignments', sessions: 'Sessions' }[view]}</h1><p>{{ connections: 'Your vault. One secure connection away.', assets: 'Your databases, servers, cloud and application resources.', accounts: 'Link vault accounts to the right destinations.', users: 'Control who is assigned to each asset.', sessions: 'Monitor access and manage live sessions.' }[view]}</p></div><div className="flex flex-wrap gap-2">{['accounts','users'].includes(view)&&<button className={primary} onClick={()=>navigateBrowser('/smart-groups/assignments/new?scope=account')}><Plus size={15}/> Grant vault account access</button>}<button className={secondary} disabled={loading || busy} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15}/> Refresh</button>{['connections', 'assets'].includes(view) && <button className={primary} disabled={busy} onClick={() => { if (view === 'connections') { navigateBrowser('/accounts/new'); return; } setAssetTab('destinations'); setError(''); setModal({ type: 'asset' }); }}><Plus size={15}/>{view === 'connections' ? 'Add account' : 'Add asset'}</button>}</div></header>}
+    {view !== 'aws' && <header className="connection-header">
+      <div className="connection-heading">
+        <span className="connection-heading-icon"><ViewIcon size={21} aria-hidden="true"/></span>
+        <div><h1>{title}</h1><p>{description}</p></div>
+      </div>
+      <div className="connection-header-actions">
+        <button className={secondary} disabled={loading || busy} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15}/> Refresh</button>
+        {view === 'connections' && <button className={primary} onClick={() => navigateBrowser('/accounts/new')}><Plus size={15}/> Add account</button>}
+        {view === 'assets' && <button className={primary} disabled={busy} onClick={() => { setError(''); setModal({ type: 'asset' }); }}><Plus size={15}/> Add asset</button>}
+      </div>
+    </header>}
     <div className="connection-layout"><div className="connection-mobile-nav"><ConnectionNavigation onNavigate={() => { setError(''); setNotice(''); }}/></div>
     <main className="min-w-0 space-y-4">
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}{notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
       {view === 'aws' && <AwsCloudWorkspace key={awsAccountId || 'all'} token={accessToken} accountId={awsAccountId}
         onAssign={(profileId, brokerId) => navigateBrowser('/smart-groups/assignments/new?' + new URLSearchParams({ awsRole: profileId, broker: brokerId }))}/>}
       {view === 'connections' && <AccountConnectionInventory accessToken={accessToken} refreshKey={revision}/>}
-      {view === 'assets' && <><div className="connection-toolbar"><div className="flex flex-wrap gap-1"><button className={assetTab === 'resources' ? 'selected' : ''} onClick={() => setAssetTab('resources')}>All resources</button><button className={assetTab === 'destinations' ? 'selected' : ''} onClick={() => setAssetTab('destinations')}>Managed destinations</button></div><span className="text-[11px] text-slate-500">{assetTab === 'resources' ? 'Inventory from saved accounts | Credentials hidden' : 'Registered destinations and access assignments'}</span>{assetTab === 'resources' && <button type="button" className={secondary} onClick={() => navigateBrowser(connectionPaths.aws + "?setup=broker")}><Plus size={14}/> Add AWS account</button>}</div>{assetTab === 'resources' ? <AccountConnectionInventory key="asset-resources" accessToken={accessToken} refreshKey={revision} mode="assets"/> : <AssetsPanel data={data} loading={loading} busy={busy} protocol={protocol} setProtocol={setProtocol} query={query} setQuery={setQuery} onReset={() => { setSearch(''); setQuery(''); setProtocol('All'); setPage(1); }} onSearch={() => { setSearch(query); setPage(1); }} page={page} setPage={setPage} onEdit={asset => { setError(''); setModal({ type: 'asset', asset }); }} onRemove={asset => remove('assets', asset.id, asset.name)} onConnect={openLaunch} onAssign={asset => { pickAsset(asset.id); navigateBrowser(connectionPaths.accounts); }}/>}</>}
-      {['accounts', 'users'].includes(view) && <form className="connection-toolbar" onSubmit={e => { e.preventDefault(); const [type,id]=resourceToRegister.split(':'); act(async () => { const r=await api('/inventory/'+id+'/register','POST',{type}); setAssetId(r.asset.id); setSubject(''); setResourceToRegister(''); }, 'Resource registered. Select its user and configure a policy.'); }}><label className="flex-1 text-xs">Register a saved resource for assignment<select className="auth-input mt-2" required value={resourceToRegister} onChange={e => setResourceToRegister(e.target.value)}><option value="">Choose database, server or website from vault</option>{catalog.accounts.map(a => <option key={a.type+a.id} value={a.type+':'+a.id}>{a.title} | {a.type} | {a.username}</option>)}</select></label><button className={secondary} disabled={busy || !resourceToRegister}>Register resource</button></form>}
-      {['accounts', 'users'].includes(view) && <AssignmentsPanel view={view} catalog={catalog} assetId={assetId} pickAsset={pickAsset} currentAsset={currentAsset} subject={subject} setSubject={setSubject} busy={busy} selectedAsset={selectedAsset} onPolicy={link => setModal({ type: 'policy', assignmentId: link.id })} links={view === 'accounts' ? selectedAccounts : selectedUsers} subjectName={subjectName} onRemove={link => remove('assignments', link.id, subjectName(link))} onSubmit={() => { const [accountType, id] = subject.split(':'); act(() => api('/assets/'+assetId+'/assignments', 'POST', view === 'users' ? { kind: 'user', userEmail: (catalog.users.find(u => u.id === subject)?.companyEmail || catalog.users.find(u => u.id === subject)?.email) } : { kind: 'account', accountType, subjectId: id }), 'Assignment saved.'); }}/>}
-      {view === 'sessions' && <SessionsPanel sessions={sessions} catalog={catalog} busy={busy} onAudit={viewAudit} onEnd={session => setModal({ type: 'end', id: session.id, kind: session.kind })}/>}
+      {view === 'assets' && <div className="connection-asset-sections">
+        <section aria-labelledby="saved-resources-title">
+          <div className="connection-asset-section-heading">
+            <h2 id="saved-resources-title">Saved Resources</h2>
+          </div>
+          <AccountConnectionInventory accessToken={accessToken} refreshKey={revision} mode="assets"/>
+        </section>
+        <section aria-labelledby="managed-destinations-title">
+          <div className="connection-asset-section-heading">
+            <h2 id="managed-destinations-title">Managed Destinations</h2>
+          </div>
+          {vaultOnboarding.enabled && vaultOnboarding.status !== 'unconfigured' && <VaultOnboardingStatus state={vaultOnboarding} busy={busy} onOpen={() => { setError(''); setModal({ type: 'vault-onboard' }); }}/>}
+          <AssetsPanel data={data} loading={loading} busy={busy} protocol={protocol} setProtocol={setProtocol} query={query} setQuery={setQuery}
+            onReset={() => { setSearch(''); setQuery(''); setProtocol('All'); setPage(1); }}
+            onSearch={() => { setSearch(query); setPage(1); }} page={page} setPage={setPage}
+            onEdit={asset => { setError(''); setModal({ type: 'asset', asset }); }}
+            onRemove={asset => remove('assets', asset.id, asset.name)} onConnect={openLaunch}
+            onGatewayAccounts={asset => { setError(''); setModal({ type: 'gateway-accounts', asset }); }}/>
+        </section>
+      </div>}
+      {view === 'sessions' && <SessionsPanel sessions={sessions} groups={sessionGroups} loading={loading} busy={busy}
+        onDetails={session => setModal({ type: 'session-details', session })} onRecording={async selected => {
+          if (selected.action !== "watch-remote") return setRecording(selected);
+          setError("");
+          try { const { watchUrl } = await api("/sessions/" + selected.id + "/watch-remote", "POST", {}); window.location.assign(watchUrl); }
+          catch (cause) { setError(cause.message); }
+        }}/>}
     </main></div>
-    {modal?.type === 'policy' && <UserAccessPolicy accessToken={accessToken} assignmentId={modal.assignmentId} onClose={() => setModal(null)} onSaved={() => { setModal(null); setNotice('Policy saved. Existing user sessions were revoked.'); setRevision(n => n + 1); }}/>}
-    {modal && modal.type !== 'policy' && <Modal title={modal.type === 'asset' ? modal.asset ? 'Edit asset' : 'Add asset' : modal.type === 'launch' ? 'Start connection' : modal.type === 'audit' ? 'Database session audit' : modal.type === 'end' ? 'Revoke remote session?' : 'Remove '+modal.label+'?'} onClose={() => { if (!busy) setModal(null); }} footer={<span className="text-[10px] text-slate-400">Administrator access · Changes are audited</span>}>
+    {view === 'sessions' && recording && (recording.action === 'watch' ?
+      <LiveSessionVideoDialog token={accessToken} session={recording} onClose={() => setRecording(null)}/> :
+      <ConnectionRecordingDialog token={accessToken} recording={recording} onClose={() => setRecording(null)}/>)}
+    {modal?.type === 'session-details' && <Modal title="Session details" subtitle={modal.session.accountTitle || modal.session.assetName}
+      onClose={() => { if (!busy) setModal(null); }}>
       {error && <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      <SessionDetails session={modal.session} groups={sessionGroups} busy={busy}
+        onEnd={session => setModal({ type: 'end', id: session.id, kind: session.kind === 'remote' ? undefined : session.kind })}/>
+    </Modal>}
+    {modal && modal.type !== 'session-details' && <Modal title={modal.type === 'vault-onboard' ? 'Onboard MySQL asset' : modal.type === 'gateway-accounts' ? 'Gateway accounts' : modal.type === 'asset' ? modal.asset ? 'Edit asset' : 'Add asset' : modal.type === 'launch' ? 'Start connection' : modal.type === 'end' ? 'Revoke remote session?' : 'Remove '+modal.label+'?'} onClose={() => { if (!busy) setModal(null); }} footer={<span className="text-[10px] text-slate-400">Administrator access · Changes are audited</span>}>
+      {error && <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      {modal.type === 'vault-onboard' && <VaultOnboardingForm busy={busy} error={error} onCancel={() => setModal(null)} onSave={body => act(() => api('/onboard/mysql', 'POST', body), 'Credential vaulted. The destination is awaiting broker activation.')}/>}
       {modal.type === 'asset' && <AssetForm initial={modal.asset} busy={busy} onCancel={() => setModal(null)} onSave={(body, id) => act(() => api('/assets'+(id ? '/'+id : ''), id ? 'PUT' : 'POST', body), 'Asset saved.')}/>}
-      {modal.type === 'launch' && <div className="space-y-4"><p className="text-sm text-slate-600">{modal.asset.name} · {modal.asset.protocol} · {modal.asset.host}:{modal.asset.port}</p>{['SSH', 'RDP'].includes(modal.asset.protocol) ? <>{!capability && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Gateway configuration is required. Ask your operator to enable the gateway and approve this destination.</p>}<Field label="Assigned vault account"><select className="auth-input mt-2" value={launchAccount} onChange={e => setLaunchAccount(e.target.value)}><option value="">Select account</option>{modal.asset.assignments.filter(link => link.kind === 'account' && link.accountType === 'server').map(link => <option key={link.id} value={link.id}>{subjectName(link)}</option>)}</select></Field><p className="text-xs leading-5 text-slate-500">A secure gateway window opens. SSH requires a pinned host key; RDP verifies its certificate. Clipboard and file transfers are disabled.</p><button className={primary} disabled={busy || !launchAccount || !capability} onClick={launch}><ShieldCheck size={14}/> Open secure session</button></> : <p className="rounded-lg bg-amber-50 p-4 text-sm leading-6 text-amber-800">Native SQL sessions need a database client or a managed web SQL endpoint. This SSH/RDP gateway does not execute SQL queries.</p>}</div>}
-      {modal.type === 'audit' && <div className="space-y-3"><p className="text-xs text-slate-500">Command text and literals are not stored. Operations, timing, outcomes and connection IP are audited.</p>{modal.events.map(event => <div key={event.id} className="rounded-lg border border-slate-200 p-3 text-xs"><strong>{event.eventType.replace(/^user\.(mysql|mongo)\./, '')}</strong><p className="mt-1 text-slate-400">{new Date(event.occurredAt).toLocaleString()} &middot; {event.ipAddress || 'Unknown IP'}</p><p className="mt-1 text-slate-600">{event.metadata.operation || 'Session event'} &middot; {event.metadata.durationMs ?? '-'} ms &middot; {event.metadata.returnedRows ?? '-'} rows</p></div>)}</div>}
-      {['delete', 'end'].includes(modal.type) && <div><p className="mb-4 text-sm leading-6 text-slate-600">{modal.type === 'end' ? 'The selected connection will be terminated. Gateway sessions are confirmed ended after revocation succeeds.' : 'Linked records must be removed first. Assets with session history must be disabled instead of deleted.'}</p><div className="flex justify-end gap-2"><button className={secondary} disabled={busy} onClick={() => setModal(null)}>Cancel</button><button className={primary} disabled={busy} onClick={() => act(() => modal.type === 'end' ? api(modal.kind === 'pam_user' ? `/user-sessions/${modal.id}/end` : (['mysql', 'mongodb', 'sql'].includes(modal.kind) ? '/'+modal.kind : '')+`/sessions/${modal.id}/end`, 'POST', {}) : api(`/${modal.kind}/${modal.id}`, 'DELETE'), modal.type === 'end' ? 'Session revoked.' : 'Record removed.')}>{modal.type === 'end' ? 'Revoke session' : 'Remove'}</button></div></div>}
+      {modal.type === 'gateway-accounts' && <GatewayAccounts asset={modal.asset} accounts={catalog.accounts} busy={busy} onLink={account => act(() => api('/assets/'+modal.asset.id+'/assignments', 'POST', { kind: 'account', accountType: account.type, subjectId: account.id }), 'Gateway account linked.')} onUnlink={link => remove('assignments', link.id, subjectName(link))}/>}
+      {modal.type === 'launch' && <div className="space-y-4"><p className="text-sm text-slate-600">{modal.asset.name} · {protocolLabel(modal.asset.protocol)} · {modal.asset.host}:{modal.asset.port}</p>{['SSH', 'RDP'].includes(modal.asset.protocol) ? <>{!capability && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Gateway configuration is required. Ask your operator to enable the gateway and approve this destination.</p>}<Field label="Assigned vault account"><select className="auth-input mt-2" value={launchAccount} onChange={e => setLaunchAccount(e.target.value)}><option value="">Select account</option>{modal.asset.assignments.filter(link => link.kind === 'account' && link.accountType === 'server').map(link => <option key={link.id} value={link.id}>{subjectName(link)}</option>)}</select></Field><p className="text-xs leading-5 text-slate-500">The recorded session opens in this tab. SSH requires a pinned host key; RDP verifies its certificate. Clipboard and file transfers are disabled. PAM records your location in session details if you share it.</p><button className={primary} disabled={busy || !launchAccount || !capability} onClick={launch}><ShieldCheck size={14}/> {busy ? "Starting recording…" : "Open secure session"}</button></> : <p className="rounded-lg bg-amber-50 p-4 text-sm leading-6 text-amber-800">Native SQL sessions need a database client or a managed web SQL endpoint. This SSH/RDP gateway does not execute SQL queries.</p>}</div>}
+      {['delete', 'end'].includes(modal.type) && <div>
+        <p className="mb-4 text-sm leading-6 text-slate-600">{modal.type === 'end' ? 'End the selected session?' : modal.kind === 'assets' ? 'Delete this managed destination and revoke its access for everyone? Saved accounts and session history are kept.' : 'Remove the selected record?'}</p>
+        {modal.type === 'end' && modal.kind === 'pam_user' && <label className="mb-4 block text-sm">
+          Termination reason
+          <textarea className="auth-input mt-2" minLength={10} maxLength={500} value={modal.reason || ''}
+            onChange={event => setModal({ ...modal, reason: event.target.value })} disabled={busy}/>
+        </label>}
+        <div className="flex justify-end gap-2"><button className={secondary} disabled={busy} onClick={() => setModal(null)}>Cancel</button>
+          <button className={primary} disabled={busy || (modal.type === 'end' && modal.kind === 'pam_user' && (modal.reason || '').trim().length < 10)}
+            onClick={() => act(() => {
+              if (modal.type !== 'end') return api(`/${modal.kind}/${modal.id}`, 'DELETE');
+              if (modal.kind === 'pam_user') return api(`/user-sessions/${modal.id}/end`, 'POST', { reason: modal.reason });
+              const prefix = ['mysql', 'mongodb', 'sql'].includes(modal.kind) ? '/' + modal.kind : '';
+              return api(prefix + `/sessions/${modal.id}/end`, 'POST', {});
+            }, modal.type === 'end' ? 'Session revoked.' : 'Record removed.')}>{modal.type === 'end' ? 'Confirm termination' : modal.kind === 'assets' ? 'Delete asset' : 'Remove'}</button>
+        </div>
+      </div>}
     </Modal>}
   </div>;
 }

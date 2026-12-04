@@ -1,51 +1,51 @@
+import TrustedCaField from "./TrustedCaField";
+import SshHostKeyField from "./SshHostKeyField";
+import AccountMetadataDialog from "./AccountMetadataDialog";
+import { Modal } from "./users/UserImportDialogs";
+import PostgresTlsEditor, { DatabaseCaEditor, PostgresTlsFields, readPostgresTls } from "./PostgresTlsEditor";
 import SmartGroupNavigation from './smart-groups/SmartGroupNavigation';
 import { roleLabels } from '../../config/roles';
 import { lazy, Suspense, useEffect, useState } from "react";
-import { pagePath, userPaths, accountPaths } from "./routes.mjs";
+import { pagePath, userPaths, accountPaths, isPlatformPage, platformRedirect } from "./routes.mjs";
 import { useBrowserRoute, navigateBrowser } from "./useBrowserRoute";
-import { appConfig } from "../../config/appConfig";
+import ProductBrand from "../../components/ProductBrand";
+import AccountMenu from "../../components/AccountMenu";
+import WorkspaceCompany from "../../components/WorkspaceCompany";
 import SolutionFooter from "../../components/SolutionFooter";
 import { adminAuthApi } from "../auth/adminAuthApi";
 import AccountBulkImport from "./AccountBulkImport";
 import DirectoryIntegration from "./DirectoryIntegration";
 import AdminUsers from "./users/AdminUsers";
 import AdminWorkspace from "./AdminWorkspace";
+import PlatformNavigation from "./PlatformNavigation";
+import { PlatformAudit, PlatformReports } from "./PlatformOversight";
 import UserDashboard from "./users/UserDashboard";
 import AssetActivity from "./connections/AssetActivity";
 import CommandActivity from "./connections/CommandActivity";
 const SmartGroupsWorkspace = lazy(() => import('./smart-groups/SmartGroupsWorkspace'));
 const PamOverview = lazy(() => import("./PamOverview"));
+const PlatformDashboard = lazy(() => import("./PlatformDashboard"));
+const TenantDetail = lazy(() => import("./TenantDetail"));
+const PlatformTenants = lazy(() => import("./PlatformDashboard").then(module => ({ default: module.PlatformTenants })));
+const VaultSecurity = lazy(() => import("./VaultSecurity"));
 import AccountOverview from "./AccountOverview";
 import ConnectionNavigation from "./connections/ConnectionNavigation";
 const MongoConsole = lazy(() => import("./connections/MongoConsole"));
 const SqlConsole = lazy(() => import("./connections/SqlConsole"));
 const MysqlConsole = lazy(() => import("./connections/MysqlConsole"));
+import SessionEvidence from "../workspace/SessionEvidence";
 const ConnectionsWorkspace = lazy(() => import("./connections/ConnectionsWorkspace"));
-import { Activity, BarChart3, Boxes, Building2, ChevronRight, ClipboardList, Cloud, Copy, Database, Fingerprint, Gauge, Grid2X2, KeyRound, LayoutDashboard, LogOut, Plus, Search, Server, Settings, ShieldAlert, ShieldCheck, Smartphone, Users } from "lucide-react";
+import { Activity, BarChart3, Boxes, Cable, ChevronRight, Copy, Database, Download, Eye, EyeOff, Grid2X2, KeyRound, LayoutDashboard, Pencil, Plus, RefreshCw, ScrollText, Search, Server, Settings, ShieldAlert, ShieldCheck, Trash2, Upload, UserRoundCog, Users } from "lucide-react";
 
-const adminSections = [
-  { title: "Overview", icon: Gauge, pages: ["Dashboard"] },
-  { title: "Organization", icon: Building2, pages: ["Organizations", "Users & groups", "Departments", "Identity providers"] },
-  { title: "Access", icon: ShieldCheck, pages: ["Access requests", "Roles & policies", "Approval workflows", "Access reviews"] },
-  { title: "Assets & credentials", icon: Boxes, pages: ["Assets", "Privileged accounts", "Credential vault", "Password rotation"] },
-  { title: "Sessions & audit", icon: Activity, pages: ["Active sessions", "Session recordings", "Audit logs", "Reports"] },
-  { title: "Security settings", icon: Fingerprint, pages: ["Security settings", "MFA policies", "Integrations", "System settings"] },
-];
-
-const superAdminSections = [
-  { title: "Platform", icon: Gauge, pages: ["Dashboard", "Admin onboarding", "Customer organizations"] },
-  { title: "Oversight", icon: ClipboardList, pages: ["Admin audit", "Reports"] },
-  { title: "Platform security", icon: Fingerprint, pages: ["Security settings"] },
-];
-
-const topNavigation = ["Dashboard", "Account", "Users", "Smart Group", "Connections", "Vendors", "Audit", "Sessions", "Report", "Admins", "Bulk import"];
-const dashboardNavigation = ["Dashboard", "PAM", "Cloud Asset", "Risk Analysis", "Vendor Access", "EPM"];
+const topNavigation = ["Dashboard", "Account", "Users", "Smart Group", "Connections", "Vendors", "Audit", "Report", "Admins"];
+const topIcons = { Dashboard: LayoutDashboard, Account: KeyRound, Users, "Smart Group": Boxes, Connections: Cable,
+  Vendors: Users, Audit: ScrollText, Report: BarChart3, Admins: UserRoundCog };
+const evidenceIcons = { "Audit logs": ScrollText, Reports: BarChart3 };
+const dashboardNavigation = ["Dashboard", "PAM", "Risk Analysis", "EPM"];
 const dashboardIcons = {
   Dashboard: LayoutDashboard,
   PAM: ShieldCheck,
-  "Cloud Asset": Cloud,
   "Risk Analysis": ShieldAlert,
-  "Vendor Access": Users,
   EPM: Grid2X2,
 };
 
@@ -56,20 +56,25 @@ const topPageMap = {
   Connections: "Integrations",
   Vendors: "Organizations",
   Audit: "Audit logs",
-  Sessions: "Active sessions",
   Report: "Reports",
   Admins: "Admin onboarding",
-  "Bulk import": "Bulk admin import",
 };
 
 export default function PamApp({ onSignOut, adminProfile, accessToken }) {
-  const initialAdminForm = { displayName: "", email: "", password: "", jobTitle: "", adminPhone: "", organization: { name: "", legalName: "", domain: "", industry: "", employeeRange: "1-50", website: "", phone: "", addressLine1: "", city: "", region: "", postalCode: "", country: "", timeZone: "", compliance: [], identityProvider: "", deploymentModel: "cloud", subscriptionPlan: "trial", licenseSeats: 10 } };
+  const initialAdminForm = { displayName: "", email: "", password: "", jobTitle: "", adminPhone: "", organization: { name: "", legalName: "", domain: "", industry: "", employeeRange: "", website: "", phone: "", addressLine1: "", city: "", region: "", postalCode: "", country: "", timeZone: "", compliance: [], identityProvider: "", deploymentModel: "cloud", subscriptionPlan: "trial", licenseSeats: 10 } };
   const route = useBrowserRoute();
-  const activePage = route.page;
+  const isSuperAdmin = adminProfile?.role === "super_admin";
+  const restrictedPath = isSuperAdmin ? platformRedirect(route) : null;
+  const activePage = restrictedPath ? "Dashboard" : route.page;
   const setActivePage = page => navigateBrowser(pagePath(page));
-  const activeTop = route.top;
+  const activeTop = restrictedPath ? "Dashboard" : route.top;
   const [mfaAction, setMfaAction] = useState("idle");
+  const [replacementMfaMethod, setReplacementMfaMethod] = useState(null);
+  const selectedMfaMethod = replacementMfaMethod ?? (
+    adminProfile?.mfaMethod === "microsoft_authenticator" ? "microsoft_authenticator" : "google_authenticator"
+  );
   const [mfaCode, setMfaCode] = useState("");
+  const [recoveryVerificationCode, setRecoveryVerificationCode] = useState("");
   const [mfaEnrollment, setMfaEnrollment] = useState(null);
   const [freshRecoveryCodes, setFreshRecoveryCodes] = useState([]);
   const [resetInProgress, setResetInProgress] = useState(false);
@@ -79,6 +84,8 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   const [admins, setAdmins] = useState(null);
   const [organizations, setOrganizations] = useState([]);
   const [adminForm, setAdminForm] = useState(initialAdminForm);
+  const [showTemporaryPassword, setShowTemporaryPassword] = useState(false);
+  const [onboardingError, setOnboardingError] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminNotice, setAdminNotice] = useState("");
   const [adminError, setAdminError] = useState("");
@@ -105,12 +112,17 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   const [accountUserFilter, setAccountUserFilter] = useState("All users");
   const [accountSearch, setAccountSearch] = useState("");
   const [accountCategory, setAccountCategory] = useState("Cloud applications");
+  const [editingAccount, setEditingAccount] = useState(null);
+  const [deletingAccount, setDeletingAccount] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [accountNotice, setAccountNotice] = useState("");
   const [accountError, setAccountError] = useState("");
   const [accountBusy, setAccountBusy] = useState(false);
   const [accountInventoryLoading, setAccountInventoryLoading] = useState(true);
   const [serverAccounts, setServerAccounts] = useState([]);
   const [databaseAccounts, setDatabaseAccounts] = useState([]);
+  const editingDatabase = editingAccount?.kind === "database" ? databaseAccounts.find(account => account.id === editingAccount.accountId) : null;
   const [apiCredentials, setApiCredentials] = useState([]);
   const [webAccounts, setWebAccounts] = useState([]);
   const [cloudApplicationAccounts, setCloudApplicationAccounts] = useState([]);
@@ -136,18 +148,23 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   const supportsManualAccountSubmit = ["api_credential", "web_account", "cloud_application"].includes(manualCategory) || (manualCategory === "database" && ["MySQL", "MongoDB", "PostgreSQL", "Microsoft SQL Server", "Oracle"].includes(manualPlatform)) || (manualCategory === "server" && ["Linux", "macOS", "Windows Server"].includes(manualPlatform));
   const accountTabs = ["Discover accounts", "Add manually", "Import from files", "Import from directory"];
   const displayName = adminProfile?.displayName || adminProfile?.email || "Administrator";
-  const isSuperAdmin = adminProfile?.role === "super_admin";
-  const visibleSections = isSuperAdmin ? superAdminSections : adminSections;
-  const navigateTo = (page, top = "Dashboard", usersTab = "All users") => {
-    navigateBrowser(page === "Users & groups" ? userPaths[usersTab] || "/users" : page === "Privileged accounts" && window.location.pathname.startsWith("/accounts") ? window.location.pathname : pagePath(page));
+  const companyName = isSuperAdmin ? "KSPL Technologies" : adminProfile?.organization?.name;
+  const PageIcon = evidenceIcons[activePage] || Settings;
+  useEffect(() => {
+    if (restrictedPath) navigateBrowser(restrictedPath, { replace: true });
+  }, [restrictedPath, route.page]);
+
+  const navigateTo = (page, top = "Dashboard", usersTab = "All users", anchor) => {
+    if (isSuperAdmin && !isPlatformPage(page)) return;
+    navigateBrowser(page === "Users & groups" ? userPaths[usersTab] || "/users" : page === "Privileged accounts" && window.location.pathname.startsWith("/accounts") ? window.location.pathname : pagePath(page) + (anchor ? "#" + anchor : ""));
 
   };
   useEffect(() => {
     const page = activePage;
     if (page === "Admin onboarding" && isSuperAdmin) loadAdmins();
     if (page === "Bulk admin import" && isSuperAdmin) { loadOrganizations(); loadImports(); }
-    if (page === "Customer organizations" || page === "Organizations") loadOrganizations();
-    if (page === "Admin audit" || page === "Audit logs") loadPlatformAudit();
+    if (page === "Organizations" && !isSuperAdmin) loadOrganizations();
+    if (page === "Admin audit" && isSuperAdmin) loadPlatformAudit();
     if (page === "Reports" && isSuperAdmin) loadPlatformReport();
     if (page === "Privileged accounts") refreshAccountLists();
   }, [activePage, accessToken, isSuperAdmin]);
@@ -194,6 +211,26 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   function refreshAccountLists() {
     setAccountInventoryLoading(true); setAccountError("");
     return Promise.all([loadDatabaseAccounts(), loadServerAccounts(), loadApiCredentials(), loadWebAccounts(), loadCloudApplicationAccounts()]).finally(() => setAccountInventoryLoading(false));
+  }
+  async function deleteSavedAccount() {
+    if (!deletingAccount || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      const result = await adminAuthApi.deleteAccount(accessToken, deletingAccount.kind, deletingAccount.accountId);
+      const updateAccounts = {
+        database: setDatabaseAccounts, server: setServerAccounts, api: setApiCredentials,
+        web: setWebAccounts, cloud: setCloudApplicationAccounts,
+      }[deletingAccount.kind];
+      updateAccounts(accounts => accounts.filter(account => account.id !== deletingAccount.accountId));
+      setDeletingAccount(null);
+      await refreshAccountLists();
+      setAccountNotice(result.sessionCleanupPending ? "Account deleted. Some sessions are still closing." : "Account deleted.");
+    } catch (cause) {
+      setDeleteError(cause.message || "Unable to delete the account.");
+    } finally {
+      setDeleteBusy(false);
+    }
   }
   const updateAdminField = (field, value) => setAdminForm((current) => ({ ...current, [field]: value }));
   const updateOrganizationField = (field, value) => setAdminForm((current) => ({ ...current, organization: { ...current.organization, [field]: value } }));
@@ -308,7 +345,8 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
           accountType: values.get("accountType"),
           authType,
           rawSecret: values.get("rawSecret"),
-          passphrase: connectionProtocol === "ssh" ? values.get("passphrase") || "" : "",
+          sshHostPublicKey: osType === "linux" ? values.get("sshHostPublicKey") : undefined,
+          passphrase: authType === "ssh_key" ? values.get("passphrase") || "" : undefined,
           environment: values.get("environment"),
           tags,
           notes: values.get("notes"),
@@ -330,15 +368,22 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
         password: values.get("password"),
         database: values.get("database"),
         serviceName: values.get("serviceName"),
-        useTls: manualPlatform === "MongoDB" && values.get("useTls") === "on",
         environment: values.get("environment"),
         tags,
         notes: values.get("notes"),
       };
+      if (["MySQL", "MongoDB", "Microsoft SQL Server"].includes(manualPlatform)) {
+        details.trustedCa = values.get("trustedCa")?.trim() || undefined;
+      }
       if (manualPlatform === "MongoDB") {
+        details.useTls = values.get("useTls") === "on";
         await adminAuthApi.addMongoAccountCredentials(accessToken, details);
       } else if (manualPlatform === "PostgreSQL") {
-        await adminAuthApi.addPostgresAccountCredentials(accessToken, details);
+        await adminAuthApi.addPostgresAccountCredentials(accessToken, {
+          ...details,
+          postgresTls: readPostgresTls(values),
+          postgresPlaintextReason: values.get("postgresPlaintextReason")?.trim() || undefined,
+        });
       } else if (manualPlatform === "Microsoft SQL Server") {
         await adminAuthApi.addMssqlAccountCredentials(accessToken, details);
       } else if (manualPlatform === "Oracle") {
@@ -348,7 +393,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
       }
       await loadDatabaseAccounts();
       form.reset();
-      setAccountNotice(`${manualPlatform} account ${manualPlatform === "Oracle" && !details.serviceName ? "added" : "validated and added"} successfully.`);
+      setAccountNotice(`${manualPlatform} account validated and added.`);
     } catch (cause) {
       setAccountError(cause.message || "Unable to add the account.");
     } finally {
@@ -359,7 +404,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   async function beginMfaReset(event) {
     event.preventDefault(); setMfaBusy(true); setMfaError(""); setMfaMessage("");
     try {
-      const result = await adminAuthApi.resetTotp(accessToken, mfaCode);
+      const result = await adminAuthApi.resetTotp(accessToken, mfaCode, selectedMfaMethod);
       setMfaEnrollment({ ...result, token: result.enrollmentToken }); setResetInProgress(true); setMfaCode(""); setMfaAction("enroll");
       setMfaMessage("Scan the new QR code, then verify a code from the replacement authenticator.");
     } catch (cause) { setMfaError(cause.message || "Unable to start authenticator reset."); }
@@ -370,7 +415,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
     event.preventDefault(); setMfaBusy(true); setMfaError("");
     try {
       const result = await adminAuthApi.confirmTotpEnrollment(mfaEnrollment.token, mfaEnrollment.method, mfaCode);
-      setFreshRecoveryCodes(result.recoveryCodes || []); setMfaCode(""); setMfaAction("recovery");
+      setFreshRecoveryCodes(result.recoveryCodes || []); setRecoveryVerificationCode(""); setMfaAction("recovery");
       setMfaMessage("Authenticator replaced. Save these new recovery codes; previous codes are invalid.");
     } catch (cause) { setMfaError(cause.message || "Unable to verify the replacement authenticator."); }
     finally { setMfaBusy(false); }
@@ -379,7 +424,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   async function regenerateMfaRecoveryCodes(event) {
     event.preventDefault(); setMfaBusy(true); setMfaError(""); setMfaMessage("");
     try {
-      const result = await adminAuthApi.regenerateRecoveryCodes(accessToken, mfaCode);
+      const result = await adminAuthApi.regenerateRecoveryCodes(accessToken, recoveryVerificationCode);
       setFreshRecoveryCodes(result.recoveryCodes || []); setMfaCode(""); setMfaAction("recovery");
       setMfaMessage("New recovery codes created. All previous codes are invalid.");
     } catch (cause) { setMfaError(cause.message || "Unable to regenerate recovery codes."); }
@@ -411,11 +456,14 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
     catch (cause) { setImportError(cause.message || "Could not load import history."); }
   }
 
-  async function loadImportMappingTemplates(organizationId) {
-    if (!organizationId) { setImportMappingTemplates([]); return; }
-    try { const result = await adminAuthApi.listAdminImportMappings(accessToken, organizationId); setImportMappingTemplates(result.templates || []); }
-    catch (cause) { setImportError(cause.message || "Could not load mapping templates."); }
-  }
+  useEffect(() => {
+    if (!isSuperAdmin || activePage !== "Bulk admin import" || !importOrganizationId) return;
+    const request = new AbortController();
+    adminAuthApi.listAdminImportMappings(accessToken, importOrganizationId, request.signal)
+      .then(result => { if (!request.signal.aborted) setImportMappingTemplates(result.templates || []); })
+      .catch(error => { if (!request.signal.aborted) setImportError(error.message || "Could not load mapping templates."); });
+    return () => request.abort();
+  }, [accessToken, activePage, importOrganizationId, isSuperAdmin]);
 
   function applyImportTemplate(template) {
     if (!importDraft || !template) return;
@@ -446,14 +494,14 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   }, [accessToken, importJob?.id, importJob?.status]);
 
   async function createAdmin(event) {
-    event.preventDefault(); setAdminBusy(true); setAdminError(""); setAdminNotice("");
+    event.preventDefault(); setAdminBusy(true); setOnboardingError(""); setAdminNotice(""); setShowTemporaryPassword(false);
     try {
       const result = await adminAuthApi.createAdmin(accessToken, adminForm);
       setAdmins((current) => [result.admin, ...(current ?? [])]);
       if (result.organization) setOrganizations((current) => [{ ...result.organization, admins: [result.admin] }, ...current]);
       setAdminForm(initialAdminForm);
       setAdminNotice("Organization onboarded. Share the adminâ€™s temporary password securely; they must enroll an authenticator at first sign-in.");
-    } catch (cause) { setAdminError(cause.message || "Could not create administrator."); }
+    } catch (cause) { setOnboardingError(cause.message || "Could not submit tenant onboarding."); }
     finally { setAdminBusy(false); }
   }
 
@@ -472,11 +520,11 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
   }
 
   const accountRows = [
-    ...databaseAccounts.map((account) => ({ id: `database-${account.id}`, category: "Database", title: account.title, user: account.username, platform: account.platform, endpoint: `${account.host}${account.port ? `:${account.port}` : ""}`, environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
-    ...serverAccounts.map((account) => ({ id: `server-${account.id}`, category: "Server", title: account.title, user: account.username, platform: account.osType, endpoint: `${account.host}${account.port ? `:${account.port}` : ""}`, environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
-    ...apiCredentials.map((account) => ({ id: `api-${account.id}`, category: "API credential", title: account.title, user: account.clientId, platform: account.accountType?.replaceAll("_", " "), endpoint: account.tokenUrl || "—", environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
-    ...webAccounts.map((account) => ({ id: `web-${account.id}`, category: "Web account", title: account.title, user: account.username, platform: "Website login", endpoint: account.websiteUrl, environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
-    ...cloudApplicationAccounts.map((account) => ({ id: `cloud-${account.id}`, category: "Cloud application", title: account.title, user: account.configuration?.serviceAccountEmail || account.configuration?.clientId || account.configuration?.delegatedAdminEmail || "—", platform: account.provider?.replaceAll("_", " "), endpoint: account.configuration?.vaultUrl || account.provider?.replaceAll("_", " "), environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
+    ...databaseAccounts.map((account) => ({ id: `database-${account.id}`, kind: "database", accountId: account.id, notes: account.notes, category: "Database", title: account.title, user: account.username, platform: account.platform, endpoint: `${account.host}${account.port ? `:${account.port}` : ""}`, environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
+    ...serverAccounts.map((account) => ({ id: `server-${account.id}`, kind: "server", accountId: account.id, notes: account.notes, category: "Server", title: account.title, user: account.username, platform: account.osType, endpoint: `${account.host}${account.port ? `:${account.port}` : ""}`, environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
+    ...apiCredentials.map((account) => ({ id: `api-${account.id}`, kind: "api", accountId: account.id, notes: account.notes, category: "API credential", title: account.title, user: account.clientId, platform: account.accountType?.replaceAll("_", " "), endpoint: account.tokenUrl || "—", environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
+    ...webAccounts.map((account) => ({ id: `web-${account.id}`, kind: "web", accountId: account.id, notes: account.notes, category: "Web account", title: account.title, user: account.username, platform: "Website login", endpoint: account.websiteUrl, environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
+    ...cloudApplicationAccounts.map((account) => ({ id: `cloud-${account.id}`, kind: "cloud", accountId: account.id, notes: account.notes, category: "Cloud application", title: account.title, user: account.configuration?.serviceAccountEmail || account.configuration?.clientId || account.configuration?.delegatedAdminEmail || "—", platform: account.provider?.replaceAll("_", " "), endpoint: account.configuration?.vaultUrl || account.provider?.replaceAll("_", " "), environment: account.environment, status: account.status, createdAt: account.createdAt, tags: account.tags || [] })),
   ];
   function openAccountInventory(category) {
     setAccountCategoryFilter(category); setAccountUserFilter("All users"); setAccountSearch("");
@@ -500,69 +548,60 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
 
   useEffect(() => {
     if (activePage !== "Dashboard") return;
-    if (isSuperAdmin) loadPlatformReport();
-    else refreshAccountLists();
+    if (!isSuperAdmin) refreshAccountLists();
   }, [activePage, isSuperAdmin]);
 
+
   return (
-    <div className="pam-workspace min-h-screen bg-slate-100 text-slate-800">
-      <header className="pam-topbar fixed inset-x-0 top-0 z-20 flex h-16 items-center gap-5 overflow-x-auto border-b border-slate-800 bg-slate-950 px-3 text-white shadow-lg shadow-slate-950/10 sm:px-5">
-        <div className="flex shrink-0 items-center gap-3 border-r border-slate-700/80 pr-5">
-          <div className="grid size-9 place-items-center rounded-lg bg-[#155968] text-white shadow-md shadow-blue-950/30"><ShieldCheck size={20} /></div>
-          <div className="leading-tight"><p className="text-sm font-bold tracking-wide">{appConfig.name || "PAM"}</p><p className="mt-1 text-[10px] font-semibold uppercase tracking-[.18em] text-slate-400">Access control</p></div>
-        </div>
-        <nav aria-label="Admin navigation" className="flex min-w-max items-center gap-1">
-          {topNavigation.filter((item) => (item !== "Bulk import" || isSuperAdmin) && (item !== "Smart Group" || !isSuperAdmin)).map((item) => <button key={item} aria-current={activeTop === item ? "page" : undefined} onClick={() => navigateTo(item === "Dashboard" ? "Dashboard" : (topPageMap[item] || item), item)} className={`rounded-lg px-3 py-2 text-sm font-medium transition ${activeTop === item ? "bg-[#155968] text-white shadow-sm shadow-blue-950/30" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>{item}</button>)}
-        </nav>
-        <div className="ml-auto flex shrink-0 items-center gap-3 border-l border-slate-700 pl-4 pr-1">
-          <div className="grid size-9 place-items-center rounded-full border border-slate-600 bg-slate-800 text-sm font-semibold text-blue-200">{displayName.trim().charAt(0).toUpperCase()}</div>
-          <div className="hidden leading-tight sm:block"><p className="max-w-40 truncate text-sm font-medium text-white">{displayName}</p><p className="mt-1 text-xs capitalize text-slate-400">{roleLabels[adminProfile?.role] || "Admin"}</p></div>
-          <Smartphone size={15} className="ml-1 text-slate-400" aria-label="Multi-factor authentication enabled" />
+    <div className={`pam-workspace min-h-screen bg-slate-100 text-slate-800 ${isSuperAdmin ? "platform-workspace" : ""}`}>
+      <a className="rw-skip-link" href="#admin-content">Skip to content</a>
+      <header className="pam-topbar fixed inset-x-0 top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-800 bg-slate-950 px-3 text-white shadow-lg shadow-slate-950/10 sm:px-5">
+        <div className="pam-topbar-brand flex min-w-0 items-center"><ProductBrand /></div>
+        {!isSuperAdmin && <nav aria-label="Tenant admin navigation" className="pam-primary-nav hidden min-w-0 items-center gap-1 md:flex">
+          {topNavigation.map(item => {
+            const Icon = topIcons[item];
+            return <button type="button" key={item} aria-current={activeTop === item ? "page" : undefined}
+              onClick={() => navigateTo(topPageMap[item] || item, item)} className="pam-primary-link">
+              <Icon size={15} aria-hidden="true"/><span>{item}</span>
+            </button>;
+          })}
+        </nav>}
+        <div className="pam-topbar-profile ml-auto flex min-w-0 items-center justify-end">
+          <AccountMenu name={displayName} email={adminProfile?.email} role={roleLabels[adminProfile?.role] || "Admin"} onSignOut={onSignOut}
+            actions={[
+              { label: "Security settings", icon: ShieldCheck, onSelect: () => navigateTo("Security settings") },
+            ]} />
         </div>
       </header>
-      <aside className={(activeTop === "Connections" ? "connection-sidebar " : "") + "pam-sidebar fixed bottom-0 left-0 top-16 z-10 hidden w-64 flex-col border-r border-slate-800 bg-slate-900 shadow-xl md:flex"}>
-        <div className="border-b border-slate-800 px-5 py-5"><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-slate-500">{activeTop === "Smart Group" ? "Group access" : activeTop === "Connections" ? "Access workspace" : "Workspace"}</p><p className="mt-1 text-sm font-semibold text-slate-100">{activeTop === "Smart Group" ? "Smart Group" : activeTop === "Connections" ? "Connections" : "Privileged access"}</p></div>
-        {activeTop === "Smart Group" ? <SmartGroupNavigation/> : activeTop === "Connections" ? <ConnectionNavigation/> : <nav aria-label="Dashboard sections" className="flex-1 overflow-y-auto px-3 py-4">
-          {dashboardNavigation.map((page) => { const Icon = dashboardIcons[page]; const selected = activeTop === "Dashboard" && activePage === page; return <button key={page} aria-current={selected ? "page" : undefined} onClick={() => navigateTo(page)} className={`mb-1 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition ${selected ? "bg-[#155968] text-white shadow-md shadow-blue-950/30" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}><Icon size={18} strokeWidth={1.8} /><span>{page}</span>{selected && <span className="ml-auto size-1.5 rounded-full bg-blue-200" />}</button>; })}
+      <aside className={(activeTop === "Connections" ? "connection-sidebar " : "") + "pam-sidebar fixed bottom-0 left-0 top-16 z-10 hidden flex-col border-r border-slate-800 bg-slate-900 shadow-xl md:flex" + (isSuperAdmin ? " w-52" : " w-64")}>
+        {isSuperAdmin ? <PlatformNavigation activePage={activePage} /> : activeTop === "Smart Group" ? <SmartGroupNavigation/> : activeTop === "Connections" ? <ConnectionNavigation/> : <nav aria-label="Dashboard sections" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
+          {dashboardNavigation.map((page) => { const Icon = dashboardIcons[page]; const selected = activeTop === "Dashboard" && activePage === page; return <button key={page} aria-current={selected ? "page" : undefined} onClick={() => navigateTo(page)} className={`flex min-h-11 w-full shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition ${selected ? "bg-[#155968] text-white shadow-md shadow-blue-950/30" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}><Icon size={18} strokeWidth={1.8} /><span>{page}</span>{selected && <span className="ml-auto size-1.5 rounded-full bg-blue-200" />}</button>; })}
         </nav>}
-        <div className={"border-t border-slate-800 p-4" + (activeTop === "Smart Group" ? " mt-auto shrink-0" : "")}>
-          <button onClick={onSignOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"><LogOut size={16} /> Sign out</button>
-        </div>
+        <WorkspaceCompany name={companyName} />
       </aside>
-      {activeTop === "Smart Group" && (
-        <button type="button" onClick={onSignOut} className="fixed bottom-4 left-4 z-20 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium md:hidden">
-          <LogOut size={16} aria-hidden="true"/> Sign out
-        </button>
-      )}
-
-      <main className={"flex min-h-screen flex-col pt-16 md:pl-64" + (activeTop === "Smart Group" ? " pb-16 md:pb-0" : "")}>
-        <section className="mx-auto w-full max-w-[1600px] flex flex-1 flex-col p-4 sm:p-7 xl:p-9">
-          <select aria-label="Choose dashboard section" value={activeTop === "Dashboard" ? activePage : activeTop} onChange={(event) => { const page = event.target.value; navigateTo(topPageMap[page] || page, topNavigation.includes(page) ? page : "Dashboard"); }} className="mb-5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm md:hidden">
-            {[...topNavigation.filter((item) => item !== "Bulk import" || isSuperAdmin), ...dashboardNavigation.filter((page) => page !== "Dashboard")].map((page) => <option key={page} value={page}>{page}</option>)}
-          </select>
-          <div className={(activePage === "Dashboard" && !isSuperAdmin ? "pam-dashboard " : "") + "pam-content-panel flex-1 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8"}>
-            {!["Dashboard", "PAM", "Privileged accounts", "Users & groups", "Smart Group", "Cloud Asset", "Integrations", "MongoDB console", "MySQL console", "SQL console", "Admin onboarding"].includes(activePage) && <div className="flex items-center gap-3 border-b border-slate-100 pb-5"><div className="grid size-11 place-items-center rounded-xl bg-teal-50 text-[#155968]"><Settings size={21} /></div><div><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{activePage}</h1></div></div>}
+      <main id="admin-content" tabIndex={-1} className={"flex min-h-screen flex-col pt-16" + (isSuperAdmin ? " md:pl-52" : " md:pl-64")}>
+        <section className={`mx-auto flex w-full max-w-[1600px] flex-1 flex-col p-4 ${isSuperAdmin ? "sm:p-5 xl:p-6" : "sm:p-7 xl:p-9"}`}>
+          {isSuperAdmin ? <PlatformNavigation activePage={activePage} mobile /> : <select aria-label="Choose workspace section" value={activeTop === "Dashboard" ? activePage : activeTop} onChange={(event) => { const page = event.target.value; navigateTo(topPageMap[page] || page, topNavigation.includes(page) ? page : "Dashboard"); }} className="mb-4 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm md:hidden">
+            {[...topNavigation, ...dashboardNavigation.filter((page) => page !== "Dashboard")].map((page) => <option key={page} value={page}>{page}</option>)}
+          </select>}
+          <div className={activePage === "Audit logs" ? "pam-audit-page min-w-0 flex-1" : activePage === "Reports" ? "min-w-0 flex-1" : (activePage === "Dashboard" && !isSuperAdmin ? "pam-dashboard " : "") + "pam-content-panel flex-1 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" + (isSuperAdmin ? " sm:p-6" : " sm:p-8")}>
+            {!(isSuperAdmin && ["Customer organizations", "Admin audit", "Bulk admin import", "Security settings"].includes(activePage)) && !["Dashboard", "PAM", "Privileged accounts", "Users & groups", "Smart Group", "Cloud Asset", "Integrations", "MongoDB console", "MySQL console", "SQL console", "Admin onboarding", "Audit logs", "Reports"].includes(activePage) && <div className="workspace-page-title flex items-center gap-3 border-b border-slate-100 pb-5"><span className="workspace-page-icon"><PageIcon size={20} aria-hidden="true" /></span><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{activePage}</h1></div>}
             {activePage === "Dashboard" ? <>
-              {isSuperAdmin ? <>
-                <h1 className="text-3xl tracking-tight">Platform dashboard</h1>
-                
-                {platformReport && <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Organizations", platformReport.organizations], ["Administrators", platformReport.total], ["Active", platformReport.active], ["MFA enabled", platformReport.mfaEnabled]].map(([label, value]) => <article key={label} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold text-slate-900">{value ?? 0}</p></article>)}</div>}
-                <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><button onClick={() => navigateTo("Admin onboarding")} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><Users className="text-blue-700" size={19} /><p className="mt-3 text-sm font-semibold">Administrators</p></button><button onClick={() => navigateTo("Bulk admin import", "Bulk import")} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><Copy className="text-blue-700" size={19} /><p className="mt-3 text-sm font-semibold">Import admins</p></button><button onClick={() => { setActivePage("Admin audit"); loadPlatformAudit(); }} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><ClipboardList className="text-blue-700" size={19} /><p className="mt-3 text-sm font-semibold">Review audit</p></button><button onClick={() => { setActivePage("Reports"); loadPlatformReport(); }} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><BarChart3 className="text-blue-700" size={19} /><p className="mt-3 text-sm font-semibold">Open report</p></button></div>
-              </> : <>
+              {isSuperAdmin ? <Suspense fallback={<p role="status">Loading platform dashboard...</p>}><PlatformDashboard token={accessToken} navigate={navigateTo} /></Suspense> : <>
                 <header className="dashboard-hero"><div><h1>Workspace overview</h1></div><div className="dashboard-shortcuts"><button onClick={() => navigateTo("PAM")}><ShieldCheck size={16}/> PAM analytics <ChevronRight size={14}/></button><button onClick={() => navigateTo("Users & groups", "Users")}><Users size={16}/> Users <ChevronRight size={14}/></button><button onClick={() => openAccountInventory("All accounts")}><Boxes size={16}/> Accounts <ChevronRight size={14}/></button><button onClick={() => navigateTo("Users & groups", "Users", "Login monitoring")}><Activity size={16}/> Login activity <ChevronRight size={14}/></button></div></header>
                 <UserDashboard accessToken={accessToken} onOpenUsers={() => navigateTo("Users & groups", "Users")} onOpenLogins={() => navigateTo("Users & groups", "Users", "Login monitoring")}/>
                 <AssetActivity accessToken={accessToken}/>
                 <CommandActivity accessToken={accessToken}/>
                 <AccountOverview rows={accountRows} loading={accountInventoryLoading} error={accountError} onRefresh={refreshAccountLists} onOpen={openAccountInventory}/>
-              </>}            </> : activePage === "Admin onboarding" ? <AdminWorkspace profile={adminProfile} platform={isSuperAdmin} admins={admins} busy={adminBusy} error={adminError} notice={adminNotice} onRefresh={loadAdmins} navigate={navigateTo}>
+              </>}            </> : activePage === "Admin onboarding" ? <AdminWorkspace profile={adminProfile} platform={isSuperAdmin} showOnboarding={isSuperAdmin && window.location.hash === "#tenant-onboarding"} admins={admins} busy={adminBusy} error={adminError} notice={adminNotice} onRefresh={loadAdmins} navigate={navigateTo}>
                 <p className="mt-3 text-sm">The first administrator sets up MFA at sign-in.</p>
                 <form onSubmit={createAdmin} className="mt-6 grid gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-2">
                   <h2 className="font-semibold sm:col-span-2">Organization profile</h2>
                   <label className="text-sm font-medium">Organization name<input required maxLength={180} value={adminForm.organization.name} onChange={(e) => updateOrganizationField("name", e.target.value)} className="auth-input mt-2" /></label>
                   <label className="text-sm font-medium">Legal name<input maxLength={200} value={adminForm.organization.legalName} onChange={(e) => updateOrganizationField("legalName", e.target.value)} className="auth-input mt-2" /></label>
-                  <label className="text-sm font-medium">Company domain<input placeholder="example.com" value={adminForm.organization.domain} onChange={(e) => updateOrganizationField("domain", e.target.value)} className="auth-input mt-2" /></label>
+                  <label className="text-sm font-medium">Company domain <span className="font-normal text-slate-500">(optional)</span><input placeholder="example.com" maxLength={253} value={adminForm.organization.domain} onChange={(event) => updateOrganizationField("domain", event.target.value)} className="auth-input mt-2" /><span className="mt-1 block text-xs font-normal text-slate-500">Enter the domain only, without https://.</span></label>
                   <label className="text-sm font-medium">Industry<input required maxLength={100} value={adminForm.organization.industry} onChange={(e) => updateOrganizationField("industry", e.target.value)} className="auth-input mt-2" /></label>
-                  <label className="text-sm font-medium">Organization size<select value={adminForm.organization.employeeRange} onChange={(e) => updateOrganizationField("employeeRange", e.target.value)} className="auth-input mt-2"><option value="1-50">1â€“50 employees</option><option value="51-200">51â€“200</option><option value="201-1000">201â€“1,000</option><option value="1001-5000">1,001â€“5,000</option><option value="5001+">5,001+</option></select></label>
+                  <label className="text-sm font-medium">Organization size<input required maxLength={40} value={adminForm.organization.employeeRange} onChange={(event) => updateOrganizationField("employeeRange", event.target.value)} className="auth-input mt-2" placeholder="e.g. 125 or 100?150" /></label>
                   <label className="text-sm font-medium">Website<input type="url" value={adminForm.organization.website} onChange={(e) => updateOrganizationField("website", e.target.value)} className="auth-input mt-2" placeholder="https://example.com" /></label>
                   <label className="text-sm font-medium">Organization phone<input type="tel" value={adminForm.organization.phone} onChange={(e) => updateOrganizationField("phone", e.target.value)} className="auth-input mt-2" /></label>
                   <label className="text-sm font-medium">Address<input value={adminForm.organization.addressLine1} onChange={(e) => updateOrganizationField("addressLine1", e.target.value)} className="auth-input mt-2" /></label>
@@ -581,16 +620,28 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
                   <label className="text-sm font-medium">Work email<input required type="email" value={adminForm.email} onChange={(event) => setAdminForm({ ...adminForm, email: event.target.value })} className="auth-input mt-2" /></label>
                   <label className="text-sm font-medium">Job title<input value={adminForm.jobTitle} onChange={(e) => updateAdminField("jobTitle", e.target.value)} className="auth-input mt-2" /></label>
                   <label className="text-sm font-medium">Phone<input type="tel" value={adminForm.adminPhone} onChange={(e) => updateAdminField("adminPhone", e.target.value)} className="auth-input mt-2" /></label>
-                  <label className="text-sm font-medium sm:col-span-2">Temporary password (at least 12 characters)<input required minLength={12} maxLength={128} type="password" value={adminForm.password} onChange={(event) => setAdminForm({ ...adminForm, password: event.target.value })} className="auth-input mt-2" /></label>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="tenant-admin-password" className="text-sm font-medium">Temporary password (at least 12 characters)</label>
+                    <div className="relative mt-2">
+                      <input id="tenant-admin-password" required minLength={12} maxLength={128} type={showTemporaryPassword ? "text" : "password"} autoComplete="new-password" value={adminForm.password} onChange={event => setAdminForm(current => ({ ...current, password: event.target.value }))} className="auth-input !pr-12" />
+                      <button type="button" onClick={() => setShowTemporaryPassword(visible => !visible)} aria-label={showTemporaryPassword ? "Hide temporary password" : "Show temporary password"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-[#155968]">
+                        {showTemporaryPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                      </button>
+                    </div>
+                  </div>
+                  {onboardingError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800 sm:col-span-2">{onboardingError}</p>}
                   <button disabled={adminBusy} className="rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white sm:col-span-2">{adminBusy ? "Workingâ€¦" : "Create organization and admin"}</button>
                 </form>
               </AdminWorkspace> : activePage === "Bulk admin import" && isSuperAdmin ? <>
-                <div className="mt-5 flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-br from-[#103d49] via-[#145766] to-[#1d7080] p-6 text-white shadow-md sm:flex-row sm:items-center sm:p-7"><div><div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-cyan-50"><ShieldCheck size={14} /> Superadmin workflow</div><h2 className="mt-3 text-2xl font-semibold">Import administrators</h2><p className="mt-1 max-w-2xl text-sm text-cyan-50/85">Validate a CSV, XLSX or JSON file, review every field, then invite admins to set their own password.</p></div><button onClick={() => adminAuthApi.downloadAdminImportTemplate(accessToken).catch((error) => setImportError(error.message))} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#124b59] hover:bg-cyan-50"><Download size={16} /> Download template</button></div>
-                <div className="mt-5 grid gap-3 sm:grid-cols-3">{[["1", "Choose tenant", "Keep every imported account in one organization"], ["2", "Map and review", "Fix missing or invalid values before processing"], ["3", "Invite securely", "New admins set their own password from a one-time link"]].map(([number, title, text]) => <div key={number} className="flex gap-3 rounded-xl border border-slate-200 p-4"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#e6f2f4] text-sm font-bold text-[#155968]">{number}</span><div><p className="text-sm font-semibold">{title}</p><p className="mt-1 text-xs leading-5 text-slate-500">{text}</p></div></div>)}</div>
-                <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,.85fr)]">
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                  <h1 className="text-2xl font-semibold text-slate-900">Admin imports</h1>
+                  <button type="button" onClick={() => adminAuthApi.downloadAdminImportTemplate(accessToken).catch(error => setImportError(error.message))} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold"><Download size={16} /> Download template</button>
+                </header>
+                {adminError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{adminError}</p>}
+                <div className="mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,.85fr)]">
                   <section className="rounded-2xl border border-slate-200 p-5 sm:p-6"><div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-slate-900">Prepare an import</h3><p className="mt-1 text-sm text-slate-500">Uploads are limited to 5 MiB and expire if not submitted within one hour.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">CSV Â· XLSX Â· JSON</span></div>
-                    <label className="mt-5 block text-sm font-medium">Organization<select value={importOrganizationId} onChange={(event) => { setImportOrganizationId(event.target.value); setImportDraft(null); setImportValidation(null); setImportConfirmed(false); loadImportMappingTemplates(event.target.value); }} className="auth-input mt-2"><option value="">Choose an organization</option>{organizations.filter((org) => org.status === "active").map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>
-                    <div className="mt-4 flex flex-wrap items-center gap-3"><label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:border-[#287987]"><Upload size={16} />{importFile?.name || "Choose import file"}<input className="sr-only" type="file" accept=".csv,.xlsx,.json" onChange={(event) => { setImportFile(event.target.files?.[0] || null); setImportDraft(null); setImportValidation(null); setImportConfirmed(false); }} /></label><button disabled={!importOrganizationId || !importFile || importBusy} onClick={async () => { setImportBusy(true); setImportError(""); setImportNotice(""); setImportConfirmed(false); setImportValidation(null); try { const result = await adminAuthApi.uploadAdminImport(accessToken, importOrganizationId, importFile); setImportDraft(result.upload); setImportNotice("File checked. Review the mappings and sample rows below."); } catch (error) { setImportError(error.message); } finally { setImportBusy(false); } }} className="min-h-11 rounded-lg bg-[#155968] px-4 text-sm font-semibold text-white hover:bg-[#124b59] disabled:cursor-not-allowed disabled:opacity-50">{importBusy ? "Checking fileâ€¦" : "Upload & preview"}</button></div>
+                    <label className="mt-5 block text-sm font-medium">Tenant<select value={importOrganizationId} disabled={adminBusy || importBusy} onChange={(event) => { setImportOrganizationId(event.target.value); setImportDraft(null); setImportValidation(null); setImportConfirmed(false); setImportMappingTemplates([]); setImportError(""); }} className="auth-input mt-2"><option value="">{adminBusy ? "Loading tenants..." : "Choose an active tenant"}</option>{organizations.filter((org) => org.status === "active").map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>
+                    <div className="mt-4 flex flex-wrap items-center gap-3"><label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:border-[#287987]"><Upload size={16} />{importFile?.name || "Choose import file"}<input className="sr-only" type="file" accept=".csv,.xlsx,.json" disabled={importBusy} onChange={(event) => { setImportFile(event.target.files?.[0] || null); setImportDraft(null); setImportValidation(null); setImportConfirmed(false); }} /></label><button disabled={!importOrganizationId || !importFile || importBusy} onClick={async () => { setImportBusy(true); setImportError(""); setImportNotice(""); setImportConfirmed(false); setImportValidation(null); try { const result = await adminAuthApi.uploadAdminImport(accessToken, importOrganizationId, importFile); setImportDraft(result.upload); setImportNotice("File checked. Review the mappings and sample rows below."); } catch (error) { setImportError(error.message); } finally { setImportBusy(false); } }} className="min-h-11 rounded-lg bg-[#155968] px-4 text-sm font-semibold text-white hover:bg-[#124b59] disabled:cursor-not-allowed disabled:opacity-50">{importBusy ? "Checking fileâ€¦" : "Upload & preview"}</button></div>
                     {importDraft && <div className="mt-6 border-t border-slate-100 pt-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-semibold">Map columns</h4><p className="mt-1 text-xs text-slate-500">{importDraft.filename} Â· {importDraft.totalRecords.toLocaleString()} records Â· first {importDraft.preview.length} rows shown</p></div><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Private preview</span></div>
                       <div className="mt-4 flex flex-col gap-3 rounded-xl bg-slate-50 p-3 sm:flex-row sm:items-end"><label className="flex-1 text-xs font-semibold text-slate-600">Saved mappings<select defaultValue="" onChange={(event) => { const selected = importMappingTemplates.find((template) => template.id === event.target.value); if (selected) applyImportTemplate(selected); }} className="auth-input mt-1.5 text-sm"><option value="">Choose a saved template</option>{importMappingTemplates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select></label><div className="flex flex-1 gap-2"><input aria-label="Mapping template name" maxLength={100} value={importTemplateName} onChange={(event) => setImportTemplateName(event.target.value)} placeholder="Save this mapping asâ€¦" className="auth-input text-sm" /><button disabled={!importTemplateName.trim()} onClick={async () => { try { const result = await adminAuthApi.saveAdminImportMapping(accessToken, { organizationId: importOrganizationId, name: importTemplateName.trim(), headers: importDraft.headers, mapping: importDraft.suggestions.mapping }); setImportMappingTemplates((current) => [...current.filter((item) => item.id !== result.template.id), result.template].sort((a, b) => a.name.localeCompare(b.name))); setImportNotice("Column mapping template saved for this organization."); } catch (error) { setImportError(error.message); } }} className="shrink-0 rounded-lg border border-[#b9dce1] px-3 py-2 text-xs font-semibold text-[#155968] hover:bg-white disabled:opacity-50">Save mapping</button></div></div>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2">{Object.entries({ email: "Email address *", displayName: "Full name *", jobTitle: "Job title", phone: "Phone", role: "Admin role (admin only)" }).map(([field, label]) => <label key={field} className="text-xs font-semibold text-slate-600">{label}<select value={importDraft.suggestions.mapping[field] ?? ""} onChange={(event) => { const index = event.target.value === "" ? null : Number(event.target.value); setImportDraft((current) => { const mapping = { ...current.suggestions.mapping, [field]: index }; return { ...current, suggestions: { ...current.suggestions, mapping }, preview: [] }; }); setImportValidation(null); setImportConfirmed(false); }} className="auth-input mt-1.5 text-sm"><option value="">Not mapped</option>{importDraft.headers.map((header, index) => <option key={`${index}-${header}`} value={index}>{header}</option>)}</select></label>)}</div>
@@ -609,32 +660,60 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
                   </section>
                 </div>
                 {importNotice && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{importNotice}</p>}{importError && <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{importError}</p>}
-              </> : activePage === "Customer organizations" && isSuperAdmin ? <>
-                <p className="mt-2 text-sm text-slate-500">Customer tenant profiles, subscription seats and first administrator status.</p>
-                {adminError && <p role="alert" className="mt-3 text-sm text-rose-700">{adminError}</p>}
-                <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">Organization</th><th className="p-3">Country</th><th className="p-3">Plan / seats</th><th className="p-3">Company admin</th><th className="p-3">MFA</th></tr></thead><tbody>{organizations.map((org) => { const owner = org.admins?.[0]; return <tr key={org.id} className="border-t border-slate-100"><td className="p-3">{org.name}<span className="block text-xs text-slate-500">{org.domain || org.industry}</span></td><td className="p-3">{org.country}</td><td className="p-3 capitalize">{org.subscriptionPlan} Â· {org.licenseSeats}</td><td className="p-3">{owner?.displayName || "â€”"}<span className="block text-xs text-slate-500">{owner?.email || "Admin not assigned"}</span></td><td className="p-3">{owner?.totpEnabled ? "Enabled" : "Setup pending"}</td></tr>; })}</tbody></table>{!organizations.length && <p className="p-4 text-sm text-slate-500">{adminBusy ? "Loading organizationsâ€¦" : "No organizations onboarded."}</p>}</div>
-              </> : activePage === "Admin audit" && isSuperAdmin ? <>
-                <p className="mt-2 text-sm text-slate-500">Latest platform administrator sign-in, MFA and onboarding events.</p>
-                {oversightError && <p role="alert" className="mt-3 text-sm text-rose-700">{oversightError}</p>}
-                <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">Time</th><th className="p-3">Administrator</th><th className="p-3">Event</th><th className="p-3">Details</th></tr></thead><tbody>{auditEvents.map((event) => <tr key={String(event.id)} className="border-t border-slate-100"><td className="whitespace-nowrap p-3">{new Date(event.occurredAt).toLocaleString()}</td><td className="p-3">{event.admin?.displayName || "System"}<span className="block text-xs text-slate-500">{event.admin?.email || ""}</span></td><td className="p-3">{event.eventType}</td><td className="max-w-xs truncate p-3">{JSON.stringify(event.metadata || {})}</td></tr>)}</tbody></table>{!auditEvents.length && <p className="p-4 text-sm text-slate-500">{oversightBusy ? "Loading audit eventsâ€¦" : "No audit events found."}</p>}</div>
-              </> : activePage === "Reports" && isSuperAdmin ? <>
-                <p className="mt-2 text-sm text-slate-500">Administrator account and authenticator enrollment status across the platform.</p>
-                {oversightError && <p role="alert" className="mt-3 text-sm text-rose-700">{oversightError}</p>}
-                {platformReport && <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">{[["Organizations", platformReport.organizations], ["Total administrators", platformReport.total], ["Active", platformReport.active], ["MFA enabled", platformReport.mfaEnabled], ["Enrollment pending", platformReport.pendingMfa]].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 p-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold">{value}</p></div>)}</div>}
-                {!platformReport && !oversightError && <p className="mt-6 text-sm text-slate-500">{oversightBusy ? "Loading reportâ€¦" : "Report unavailable."}</p>}
-              </> : activePage === "Privileged accounts" ? <>
+              </> : activePage === "Customer organizations" && isSuperAdmin ?
+                <Suspense fallback={<p role="status">Loading tenants...</p>}>{route.tenantId ? <TenantDetail key={route.tenantId} id={route.tenantId} token={accessToken} /> : <PlatformTenants token={accessToken} navigate={navigateTo} />}</Suspense>
+              : activePage === "Admin audit" && isSuperAdmin ?
+                <PlatformAudit events={auditEvents} busy={oversightBusy} error={oversightError} onRefresh={loadPlatformAudit} />
+              : activePage === "Reports" && isSuperAdmin ?
+                <PlatformReports report={platformReport} busy={oversightBusy} error={oversightError} onRefresh={loadPlatformReport}>
+                  <SessionEvidence token={accessToken} role="admin" mode="platform" />
+                </PlatformReports>
+              : !isSuperAdmin && ["Audit logs", "Reports"].includes(activePage) ?
+                <SessionEvidence key={activePage} token={accessToken} role="admin" mode={{ "Audit logs": "audit", Reports: "report" }[activePage]} />
+              : activePage === "Privileged accounts" ? <>
                 <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-[#103d49] via-[#145766] to-[#1d7080] px-6 py-7 text-white shadow-lg shadow-[#123e49]/15 sm:px-8 sm:py-8">
                   <div className="pointer-events-none absolute -right-12 -top-28 -z-10 size-80 rounded-full border-[36px] border-white/[0.06]" /><div className="pointer-events-none absolute right-28 top-10 -z-10 size-36 rounded-full bg-cyan-200/10 blur-3xl" />
-                  <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between"><div><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[.16em] text-cyan-100"><ShieldCheck size={14} /> Secure account vault</div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Privileged accounts</h1><p className="mt-2 text-sm text-cyan-50/80">Manage saved database, server and application accounts.</p></div><button onClick={() => { setAccountTab("Add manually"); setAccountNotice(""); setAccountError(""); loadDatabaseAccounts(); }} className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#124b59] shadow-sm transition hover:bg-cyan-50 sm:self-center"><Plus size={17} /> Add account</button></div>
+                  <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between"><div><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[.16em] text-cyan-100"><ShieldCheck size={14} /> Secure account vault</div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Privileged accounts</h1><p className="mt-2 text-sm text-cyan-50/80">Manage saved database, server and application accounts.</p></div><button onClick={() => { setAccountTab("Add manually"); setAccountNotice(""); setAccountError(""); }} className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#124b59] shadow-sm transition hover:bg-cyan-50 sm:self-center"><Plus size={17} /> Add account</button></div>
                 </div>
                 <div role="tablist" aria-label="Account views" className="mt-5 flex gap-2 overflow-x-auto pb-1">{accountTabs.map((tab) => { const label = { "Discover accounts": "Accounts", "Add manually": "Add account", "Import from files": "Import file", "Import from directory": "Directory" }[tab]; return <button key={tab} role="tab" aria-selected={accountTab === tab} onClick={() => { setAccountTab(tab); setAccountNotice(""); if (tab === "Discover accounts") refreshAccountLists(); }} className={`shrink-0 rounded-xl border px-4 py-2.5 text-sm font-medium transition ${accountTab === tab ? "border-[#155968] bg-[#155968] text-white shadow-sm" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>{label}</button>; })}</div>              {accountTab === "Discover accounts" && <section className="mt-6 space-y-5">
                   <AccountOverview rows={accountRows} loading={accountInventoryLoading} error={accountError} onRefresh={refreshAccountLists} onOpen={openAccountInventory} showRecent={false}/>
-                  <div id="account-inventory" className="scroll-mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="border-b border-slate-100 p-4"><div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter accounts by category">{accountCategoryOptions.map((category) => { const count = category === "All accounts" ? accountTotal : countByCategory[category]; return <button key={category} role="tab" aria-selected={accountCategoryFilter === category} onClick={() => setAccountCategoryFilter(category)} className={`rounded-full px-3.5 py-2 text-sm font-medium transition ${accountCategoryFilter === category ? "bg-[#155968] text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{category}<span className={`ml-2 text-xs ${accountCategoryFilter === category ? "text-cyan-100" : "text-slate-400"}`}>{count}</span></button>; })}</div><div className="mt-4 grid gap-3 sm:grid-cols-[minmax(220px,1fr)_220px]"><label className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} /><input value={accountSearch} onChange={(event) => setAccountSearch(event.target.value)} placeholder="Search accounts" aria-label="Search accounts" className="auth-input pl-9" /></label><select value={accountUserFilter} onChange={(event) => setAccountUserFilter(event.target.value)} aria-label="Filter by account user" className="auth-input"><option>All users</option>{accountUsers.map((user) => <option key={user} value={user}>{user}</option>)}</select></div></div><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3 font-medium">Account</th><th className="px-4 py-3 font-medium">Category</th><th className="px-4 py-3 font-medium">Account user</th><th className="px-4 py-3 font-medium">Platform</th><th className="px-4 py-3 font-medium">Host / URL</th><th className="px-4 py-3 font-medium">Status</th></tr></thead><tbody>{visibleAccounts.map((account) => <tr key={account.id} className="border-t border-slate-100 hover:bg-slate-50/70"><td className="px-4 py-3 font-medium text-slate-800">{account.title}<span className="mt-0.5 block text-xs font-normal text-slate-500">{account.environment || "No environment"}{account.tags.length ? ` · ${account.tags.join(", ")}` : ""}</span></td><td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{account.category}</span></td><td className="px-4 py-3 text-slate-600">{account.user || "—"}</td><td className="px-4 py-3 capitalize text-slate-600">{account.platform || "—"}</td><td className="max-w-[240px] truncate px-4 py-3 text-slate-500" title={account.endpoint}>{account.endpoint || "—"}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${account.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{account.status || "unknown"}</span></td></tr>)}</tbody></table>{!visibleAccounts.length && <div className="px-5 py-12 text-center"><div className="mx-auto grid size-11 place-items-center rounded-xl bg-slate-100 text-slate-400"><Search size={19} /></div><p className="mt-3 text-sm font-medium text-slate-700">No accounts match these filters</p><p className="mt-1 text-xs text-slate-500">Try another category or account user.</p></div>}</div></div>
-                </section>}              {accountTab === "Add manually" && <form onSubmit={addManualAccount} className="mt-6 grid max-w-3xl gap-4 rounded-xl border border-slate-200 p-5 sm:grid-cols-2">
-                  <div className="sm:col-span-2"><h2 className="font-semibold">Add an account</h2><p className="mt-1 text-sm text-slate-500">Choose an account category and platform. Required connection fields update for your selection.</p></div>
-                  <label className="text-sm font-medium">Account title<input name="title" required maxLength={180} placeholder="Production administrator" className="auth-input mt-2" /></label>
-                  <label className="text-sm font-medium">Category<select name="category" value={manualCategory} onChange={(event) => { const nextCategory = event.target.value; const nextPlatform = manualPlatformOptions[nextCategory][0]; setManualCategory(nextCategory); setManualPlatform(nextPlatform); setServerConnectionProtocol("ssh"); setServerAuthType("password"); setAccountError(""); setAccountNotice(""); if (nextCategory === "database") loadDatabaseAccounts(); if (nextCategory === "server") loadServerAccounts(); if (nextCategory === "api_credential") loadApiCredentials(); if (nextCategory === "web_account") loadWebAccounts(); if (nextCategory === "cloud_application") loadCloudApplicationAccounts(); }} className="auth-input mt-2"><option value="web_account">Web account</option><option value="api_credential">API credential</option><option value="cloud_application">Cloud application</option><option value="server">Server</option><option value="database">Database</option><option value="network_device">Network device</option></select></label>
+                  <div id="account-inventory" className="scroll-mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="border-b border-slate-100 p-4"><div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter accounts by category">{accountCategoryOptions.map((category) => { const count = category === "All accounts" ? accountTotal : countByCategory[category]; return <button key={category} role="tab" aria-selected={accountCategoryFilter === category} onClick={() => setAccountCategoryFilter(category)} className={`rounded-full px-3.5 py-2 text-sm font-medium transition ${accountCategoryFilter === category ? "bg-[#155968] text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{category}<span className={`ml-2 text-xs ${accountCategoryFilter === category ? "text-cyan-100" : "text-slate-400"}`}>{count}</span></button>; })}</div><div className="mt-4 grid gap-3 sm:grid-cols-[minmax(220px,1fr)_220px]"><label className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} /><input value={accountSearch} onChange={(event) => setAccountSearch(event.target.value)} placeholder="Search accounts" aria-label="Search accounts" className="auth-input pl-9" /></label><select value={accountUserFilter} onChange={(event) => setAccountUserFilter(event.target.value)} aria-label="Filter by account user" className="auth-input"><option>All users</option>{accountUsers.map((user) => <option key={user} value={user}>{user}</option>)}</select></div></div>{editingAccount && <AccountMetadataDialog account={editingAccount} token={accessToken} onClose={() => setEditingAccount(null)} onSaved={() => { setEditingAccount(null); refreshAccountLists(); setAccountNotice("Account details saved."); }}>
+                    {editingDatabase?.status === "active" && (editingDatabase.platform === "postgresql"
+                      ? <PostgresTlsEditor account={editingDatabase} token={accessToken} onUpdated={loadDatabaseAccounts} />
+                      : ["mysql", "mongodb", "mssql"].includes(editingDatabase.platform) && <DatabaseCaEditor account={editingDatabase} token={accessToken} />)}
+                  </AccountMetadataDialog>}{accountNotice && <p role="status" className="px-4 py-2 text-sm text-teal-800">{accountNotice}</p>}<div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3 font-medium">Account</th><th className="px-4 py-3 font-medium">Category</th><th className="px-4 py-3 font-medium">Account user</th><th className="px-4 py-3 font-medium">Platform</th><th className="px-4 py-3 font-medium">Host / URL</th><th className="px-4 py-3 font-medium">Status</th><th className="px-4 py-3 font-medium">Actions</th></tr></thead><tbody>{visibleAccounts.map((account) => <tr key={account.id} className="border-t border-slate-100 hover:bg-slate-50/70"><td className="px-4 py-3 font-medium text-slate-800">{account.title}<span className="mt-0.5 block text-xs font-normal text-slate-500">{account.environment || "No environment"}{account.tags.length ? ` · ${account.tags.join(", ")}` : ""}</span></td><td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{account.category}</span></td><td className="px-4 py-3 text-slate-600">{account.user || "—"}</td><td className="px-4 py-3 capitalize text-slate-600">{account.platform || "—"}</td><td className="max-w-[240px] truncate px-4 py-3 text-slate-500" title={account.endpoint}>{account.endpoint || "—"}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${account.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{account.status || "unknown"}</span></td><td className="px-4 py-3">
+                    <div className="inline-flex items-center gap-2">
+                      <button type="button" title="Edit account" aria-label={`Edit ${account.title}`} onClick={() => setEditingAccount(account)} className="inline-grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-[#155968] hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#155968]">
+                        <Pencil size={16} aria-hidden="true" />
+                      </button>
+                      <button type="button" title="Delete account" aria-label={`Delete ${account.title}`} onClick={() => { setDeleteError(""); setDeletingAccount(account); }} className="inline-grid size-9 shrink-0 place-items-center rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 focus-visible:ring-2 focus-visible:ring-rose-700">
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td></tr>)}</tbody></table>{!visibleAccounts.length && <div className="px-5 py-12 text-center"><div className="mx-auto grid size-11 place-items-center rounded-xl bg-slate-100 text-slate-400"><Search size={19} /></div><p className="mt-3 text-sm font-medium text-slate-700">No accounts match these filters</p><p className="mt-1 text-xs text-slate-500">Try another category or account user.</p></div>}</div></div>
+                </section>}
+                {deletingAccount && (
+                  <Modal title="Delete account?" subtitle={deletingAccount.title} onClose={() => { if (!deleteBusy) setDeletingAccount(null); }} footer={
+                    <>
+                      <button type="button" disabled={deleteBusy} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setDeletingAccount(null)}>Cancel</button>
+                      <button type="button" disabled={deleteBusy} className="rounded-lg bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-800" onClick={deleteSavedAccount}>
+                        {deleteBusy ? "Deleting…" : "Delete account"}
+                      </button>
+                    </>
+                  }>
+                    <p className="text-sm text-slate-700">This removes the account from tenant inventories and revokes its assignments and PAM sessions.</p>
+                    {deleteError && <p role="alert" className="mt-3 text-sm text-rose-800">{deleteError}</p>}
+                  </Modal>
+                )}
+                {accountTab === "Add manually" && <form onSubmit={addManualAccount} aria-labelledby="add-account-heading" aria-busy={accountBusy} className="mt-6 grid max-w-4xl gap-x-5 gap-y-4 rounded-2xl border border-[#155968]/20 bg-gradient-to-b from-white/95 to-[#eef8f7]/70 p-5 shadow-lg shadow-[#155968]/10 backdrop-blur-sm sm:grid-cols-2 sm:p-7">
+                  <div className="mb-1 flex items-center gap-3 rounded-xl border border-white/70 bg-[#155968]/[.07] px-4 py-3 sm:col-span-2">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/85 text-[#155968] shadow-sm"><KeyRound size={19} aria-hidden="true" /></span>
+                    <h2 id="add-account-heading" className="text-lg font-semibold tracking-tight text-[#153b44]">Add an account</h2>
+                  </div>
+                  <label className="text-sm font-medium">Category<select name="category" value={manualCategory} onChange={(event) => { const nextCategory = event.target.value; const nextPlatform = manualPlatformOptions[nextCategory][0]; setManualCategory(nextCategory); setManualPlatform(nextPlatform); setServerConnectionProtocol("ssh"); setServerAuthType("password"); setAccountError(""); setAccountNotice(""); }} className="auth-input mt-2"><option value="web_account">Web account</option><option value="api_credential">API credential</option><option value="cloud_application">Cloud application</option><option value="server">Server</option><option value="database">Database</option><option value="network_device">Network device</option></select></label>
                   <label className="text-sm font-medium">Platform<select name="platform" value={manualPlatform} onChange={(event) => { const nextPlatform = event.target.value; setManualPlatform(nextPlatform); setServerConnectionProtocol(nextPlatform === "Windows Server" ? "winrm_https" : "ssh"); setServerAuthType("password"); setAccountError(""); setAccountNotice(""); }} className="auth-input mt-2">{manualPlatformOptions[manualCategory].map((platform) => <option key={platform} value={platform}>{platform}</option>)}</select></label>
+                  <h3 className="mt-1 border-t border-slate-200 pt-4 text-sm font-semibold text-[#154a55] sm:col-span-2">Account details</h3>
+                  <label className="text-sm font-medium">Account title<input name="title" required maxLength={180} placeholder="Production administrator" className="auth-input mt-2" /></label>
                   {manualCategory === "cloud_application" && <>
                     {(manualPlatform === "Microsoft Entra ID" || manualPlatform === "Azure Key Vault") && <><label className="text-sm font-medium">Tenant ID<input name="tenantId" required placeholder="Tenant UUID or verified domain" className="auth-input mt-2" /></label><label className="text-sm font-medium">Application (client) ID<input name="clientId" required type="text" placeholder="Application client ID" className="auth-input mt-2" /></label><label className="text-sm font-medium sm:col-span-2">Client secret<span className="mt-2 flex"><input name="clientSecret" required type={showAccountPassword ? "text" : "password"} autoComplete="new-password" className="auth-input rounded-r-none" /><button type="button" onClick={() => setShowAccountPassword((visible) => !visible)} aria-label={showAccountPassword ? "Hide client secret" : "Show client secret"} className="rounded-r-lg border border-l-0 border-slate-300 px-3 text-slate-600"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />{!showAccountPassword && <path d="m4 4 16 16" />}</svg></button></span></label></>}
                     {manualPlatform === "Azure Key Vault" && <label className="text-sm font-medium sm:col-span-2">Key Vault URL<input name="vaultUrl" type="url" required placeholder="https://my-vault.vault.azure.net" className="auth-input mt-2" /></label>}
@@ -644,34 +723,48 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
                   </>}
                   {manualCategory === "web_account" && <label className="text-sm font-medium sm:col-span-2">Website URL<input name="websiteUrl" type="url" required maxLength={2048} placeholder="https://portal.example.com/login" className="auth-input mt-2" /></label>}
                   {manualCategory !== "api_credential" && manualCategory !== "web_account" && manualCategory !== "cloud_application" && <label className="text-sm font-medium">{manualCategory === "server" ? "Hostname or IP address" : "Host or endpoint"}<input name="host" required maxLength={253} placeholder={manualCategory === "cloud_application" ? "Tenant URL or endpoint" : "Hostname or IP address"} className="auth-input mt-2" /></label>}
+                  {manualCategory !== "api_credential" && manualCategory !== "web_account" && manualCategory !== "cloud_application" && <label className="text-sm font-medium">{manualCategory === "server" ? serverConnectionProtocol === "winrm_https" ? "WinRM HTTPS port" : "SSH port" : "Port"}<input name="port" type="number" min="1" max="65535" placeholder={manualCategory === "server" ? serverConnectionProtocol === "winrm_https" ? "5986" : "22" : manualCategory === "database" && manualPlatform === "MongoDB" ? "27017" : manualCategory === "database" && manualPlatform === "PostgreSQL" ? "5432" : manualCategory === "database" && manualPlatform === "Microsoft SQL Server" ? "1433" : manualCategory === "database" && manualPlatform === "Oracle" ? "1521" : manualCategory === "database" && manualPlatform === "MySQL" ? "3306" : "Optional"} className="auth-input mt-2" /></label>}
+                  {manualCategory !== "api_credential" && manualCategory !== "cloud_application" && <label className="text-sm font-medium">Username<input name="username" required maxLength={254} autoComplete="off" placeholder={manualCategory === "cloud_application" ? "Service account or client ID" : manualCategory === "server" && serverConnectionProtocol === "winrm_https" ? "DOMAIN\\username or SERVER\\username" : manualCategory === "server" ? "SSH username" : "Privileged username"} className="auth-input mt-2" /></label>}
                   {manualCategory === "api_credential" && <><label className="text-sm font-medium">Client ID / API key<input name="clientId" required maxLength={512} autoComplete="off" className="auth-input mt-2" /></label><label className="text-sm font-medium">Client secret / API secret<span className="mt-2 flex"><input name="secret" required type={showAccountPassword ? "text" : "password"} autoComplete="new-password" className="auth-input rounded-r-none" /><button type="button" onClick={() => setShowAccountPassword((visible) => !visible)} aria-label={showAccountPassword ? "Hide API secret" : "Show API secret"} title={showAccountPassword ? "Hide API secret" : "Show API secret"} className="rounded-r-lg border border-l-0 border-slate-300 px-3 text-slate-600"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />{!showAccountPassword && <path d="m4 4 16 16" />}</svg></button></span></label><label className="text-sm font-medium sm:col-span-2">Token URL (optional)<input name="tokenUrl" type="url" maxLength={2048} placeholder="https://identity.example.com/oauth2/token" className="auth-input mt-2" /></label><label className="text-sm font-medium">Scopes (optional)<input name="scopes" placeholder="read:users, write:users" className="auth-input mt-2" /></label><label className="text-sm font-medium">Expires at (optional)<input name="expiresAt" type="datetime-local" className="auth-input mt-2" /></label></>}
                   {manualCategory === "server" && <><label className="text-sm font-medium">Account purpose<select name="accountType" defaultValue="privileged" className="auth-input mt-2"><option value="privileged">Privileged administrator</option><option value="service">Service account</option><option value="standard">Standard user</option></select></label>{manualPlatform === "Windows Server" && <label className="text-sm font-medium">Connection protocol<select value={serverConnectionProtocol} onChange={(event) => { setServerConnectionProtocol(event.target.value); setServerAuthType("password"); }} className="auth-input mt-2"><option value="winrm_https">WinRM over HTTPS</option><option value="ssh">OpenSSH</option></select></label>}{(manualPlatform !== "Windows Server" || serverConnectionProtocol === "ssh") && <label className="text-sm font-medium">SSH authentication<select name="authType" value={serverAuthType} onChange={(event) => setServerAuthType(event.target.value)} className="auth-input mt-2"><option value="password">Password</option><option value="ssh_key">SSH private key</option></select></label>}{serverConnectionProtocol === "winrm_https" && manualPlatform === "Windows Server" && <p className="rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm leading-5 text-blue-900 sm:col-span-2">WinRM uses HTTPS with a verified server certificate. The Windows host must have an HTTPS listener and Basic authentication enabled. Keep unencrypted WinRM disabled.</p>}<label className="text-sm font-medium sm:col-span-2">{serverConnectionProtocol === "winrm_https" ? "WinRM password" : serverAuthType === "ssh_key" ? "SSH private key" : "Server password"}{serverConnectionProtocol === "ssh" && serverAuthType === "ssh_key" ? <textarea name="rawSecret" required rows={6} autoComplete="off" placeholder="Paste the private key, including BEGIN/END lines" className="auth-input mt-2 font-mono text-xs" /> : <span className="mt-2 flex"><input name="rawSecret" required type={showAccountPassword ? "text" : "password"} autoComplete="new-password" placeholder={serverConnectionProtocol === "winrm_https" ? "Windows password" : "SSH password"} className="auth-input rounded-r-none" /><button type="button" onClick={() => setShowAccountPassword((visible) => !visible)} aria-label={showAccountPassword ? "Hide password" : "Show password"} className="rounded-r-lg border border-l-0 border-slate-300 px-3 text-slate-600"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />{!showAccountPassword && <path d="m4 4 16 16" />}</svg></button></span>}</label>{serverConnectionProtocol === "ssh" && serverAuthType === "ssh_key" && <label className="text-sm font-medium sm:col-span-2">Private key passphrase (optional)<input name="passphrase" type="password" autoComplete="new-password" className="auth-input mt-2" /></label>}</>}
-                  {manualCategory === "database" && manualPlatform === "Oracle" && <><label className="text-sm font-medium">Oracle service name (optional)<input name="serviceName" maxLength={128} placeholder="FREEPDB1" className="auth-input mt-2" /></label><label className="text-sm font-medium">Database name (optional)<input name="database" maxLength={128} placeholder="Database or PDB name" className="auth-input mt-2" /></label></>}
+                  {manualCategory === "server" && manualPlatform === "Linux" && <SshHostKeyField />}
+                  {manualCategory === "database" && manualPlatform === "Oracle" && <><label className="text-sm font-medium">Oracle service name<input name="serviceName" required maxLength={128} placeholder="FREEPDB1" className="auth-input mt-2" /></label><label className="text-sm font-medium">Database name (optional)<input name="database" maxLength={128} placeholder="Database or PDB name" className="auth-input mt-2" /></label></>}
                   {manualCategory === "database" && manualPlatform !== "Oracle" && <label className="text-sm font-medium">{manualPlatform === "MongoDB" ? "Authentication database" : "Database name"}<input name="database" required={manualPlatform === "MongoDB"} maxLength={128} placeholder={manualPlatform === "MongoDB" ? "admin" : "Optional"} className="auth-input mt-2" /></label>}
-                  {manualCategory !== "api_credential" && manualCategory !== "cloud_application" && <label className="text-sm font-medium">Username<input name="username" required maxLength={254} autoComplete="off" placeholder={manualCategory === "cloud_application" ? "Service account or client ID" : manualCategory === "server" && serverConnectionProtocol === "winrm_https" ? "DOMAIN\\username or SERVER\\username" : manualCategory === "server" ? "SSH username" : "Privileged username"} className="auth-input mt-2" /></label>}
                   {manualCategory === "web_account" && <label className="text-sm font-medium">Website password<span className="mt-2 flex"><input name="webPassword" required type={showAccountPassword ? "text" : "password"} autoComplete="new-password" className="auth-input rounded-r-none" /><button type="button" onClick={() => setShowAccountPassword((visible) => !visible)} aria-label={showAccountPassword ? "Hide website password" : "Show website password"} title={showAccountPassword ? "Hide website password" : "Show website password"} className="rounded-r-lg border border-l-0 border-slate-300 px-3 text-slate-600"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />{!showAccountPassword && <path d="m4 4 16 16" />}</svg></button></span></label>}
                   {manualCategory !== "server" && manualCategory !== "api_credential" && manualCategory !== "web_account" && manualCategory !== "cloud_application" && <label className="text-sm font-medium">Password / secret<span className="mt-2 flex"><input name="password" required type={showAccountPassword ? "text" : "password"} autoComplete="new-password" placeholder="Account password or secret" className="auth-input rounded-r-none" /><button type="button" onClick={() => setShowAccountPassword((visible) => !visible)} aria-label={showAccountPassword ? "Hide password" : "Show password"} className="rounded-r-lg border border-l-0 border-slate-300 px-3 text-slate-600" title={showAccountPassword ? "Hide password" : "Show password"}><svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />{!showAccountPassword && <path d="m4 4 16 16" />}</svg></button></span></label>}
-                  {manualCategory !== "api_credential" && manualCategory !== "web_account" && manualCategory !== "cloud_application" && <label className="text-sm font-medium">{manualCategory === "server" ? serverConnectionProtocol === "winrm_https" ? "WinRM HTTPS port" : "SSH port" : "Port"}<input name="port" type="number" min="1" max="65535" placeholder={manualCategory === "server" ? serverConnectionProtocol === "winrm_https" ? "5986" : "22" : manualCategory === "database" && manualPlatform === "MongoDB" ? "27017" : manualCategory === "database" && manualPlatform === "PostgreSQL" ? "5432" : manualCategory === "database" && manualPlatform === "Microsoft SQL Server" ? "1433" : manualCategory === "database" && manualPlatform === "Oracle" ? "1521" : manualCategory === "database" && manualPlatform === "MySQL" ? "3306" : "Optional"} className="auth-input mt-2" /></label>}
                   {manualCategory === "database" && manualPlatform === "MongoDB" && <label className="flex items-center gap-2 text-sm font-medium"><input name="useTls" type="checkbox" className="size-4 accent-emerald-700" />Use TLS for this MongoDB connection</label>}
                   <label className="text-sm font-medium">Environment<select name="environment" className="auth-input mt-2"><option>Production</option><option>Staging</option><option>Development</option></select></label>
-                  <label className="text-sm font-medium sm:col-span-2">Tags<input name="tags" placeholder="production, critical (comma separated)" className="auth-input mt-2" /></label>
-                  <label className="text-sm font-medium sm:col-span-2">Notes<textarea name="notes" rows="4" placeholder="Add account details or handling instructions" className="mt-2 block w-full rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-emerald-500 focus:bg-white" /></label>
+                  <details className="self-start rounded-lg border border-[#155968]/15 bg-white/60 px-3 py-2.5 sm:col-span-2">
+                    <summary className="cursor-pointer text-sm font-medium text-[#154a55]">Tags and notes <span className="ml-1 text-xs font-normal text-slate-500">Optional</span></summary>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <label className="text-sm font-medium">Tags<input name="tags" placeholder="production, critical" className="auth-input mt-2" /></label>
+                      <label className="text-sm font-medium">Notes<textarea name="notes" rows={2} placeholder="Account details or handling instructions" className="auth-input mt-2" /></label>
+                    </div>
+                  </details>
                   {!supportsManualAccountSubmit && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 sm:col-span-2">{manualCategory === "server" ? "Server validation supports Linux and macOS over SSH, and Windows over SSH or WinRM HTTPS." : "Credential validation and saving are not available for this platform yet."}</p>}
-                  <div className="sm:col-span-2"><button disabled={accountBusy || !supportsManualAccountSubmit} className="rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{accountBusy ? (manualCategory === "server" ? "Connecting to serverâ€¦" : ["api_credential", "web_account"].includes(manualCategory) ? "Saving securelyâ€¦" : "Checking credentialsâ€¦") : (manualCategory === "server" ? "Validate and add server" : manualCategory === "api_credential" ? "Save API credential" : manualCategory === "web_account" ? "Save web account" : "Validate and add account")}</button></div>
-                  {accountNotice && <p role="status" className="sm:col-span-2 text-sm text-emerald-700">{accountNotice}</p>}{accountError && <p role="alert" className="sm:col-span-2 text-sm text-rose-700">{accountError}</p>}
+                  {manualCategory === "database" && manualPlatform === "PostgreSQL" && <PostgresTlsFields defaultOpen allowPlaintext />}
+                  {manualCategory === "database" && ["MySQL", "MongoDB", "Microsoft SQL Server"].includes(manualPlatform) && (
+                    <TrustedCaField key={manualPlatform} />
+                  )}
+                  <div className="mt-1 grid gap-3 rounded-xl border border-white/80 bg-white/70 px-4 py-3 sm:col-span-2 sm:grid-cols-[1fr_auto] sm:items-center">
+                    <div className="min-w-0">
+                      {accountError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{accountError}</p>}
+                      {accountNotice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{accountNotice}</p>}
+                    </div>
+                    <button type="submit" disabled={accountBusy || !supportsManualAccountSubmit} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#155968] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#104955] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#155968] disabled:cursor-not-allowed disabled:opacity-50">
+                      {accountBusy ? <RefreshCw size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : <ShieldCheck size={16} aria-hidden="true" />}
+                      {accountBusy ? (manualCategory === "server" ? "Checking server…" : "Saving account…") : (manualCategory === "server" ? "Verify and add server" : manualCategory === "api_credential" ? "Save API credential" : manualCategory === "web_account" ? "Save web account" : "Verify and add account")}
+                    </button>
+                  </div>
                 </form>}
-                {accountTab === "Add manually" && manualCategory === "database" && <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200"><div className="border-b border-slate-100 px-4 py-3"><h2 className="font-semibold">Database accounts</h2><p className="mt-1 text-sm text-slate-500">Verified database credentials saved in privileged_accounts. Passwords are encrypted and never shown here.</p></div><table className="w-full min-w-[850px] text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">Title</th><th className="p-3">Platform</th><th className="p-3">Host / port</th><th className="p-3">Username</th><th className="p-3">Database / service</th><th className="p-3">Environment</th><th className="p-3">Status</th></tr></thead><tbody>{databaseAccounts.map((account) => <tr key={account.id} className="border-t border-slate-100"><td className="p-3">{account.title}<span className="block text-xs text-slate-500">{account.tags?.join(", ") || "No tags"}</span></td><td className="p-3 uppercase">{account.platform}</td><td className="p-3">{account.host}:{account.port || "—"}</td><td className="p-3">{account.username}</td><td className="p-3">{account.databaseName || account.serviceName || "—"}</td><td className="p-3">{account.environment || "—"}</td><td className="p-3 capitalize">{account.status}</td></tr>)}</tbody></table>{!databaseAccounts.length && <p className="p-4 text-sm text-slate-500">No database accounts saved yet.</p>}</div>}              {accountTab === "Add manually" && manualCategory === "api_credential" && <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200"><div className="border-b border-slate-200 px-4 py-3"><h2 className="font-semibold">API credentials</h2><p className="mt-1 text-sm text-slate-500">Client secrets are encrypted at rest and never shown in this list.</p></div><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">Title</th><th className="p-3">Type</th><th className="p-3">Client ID</th><th className="p-3">Environment</th><th className="p-3">Expiry</th><th className="p-3">Status</th></tr></thead><tbody>{apiCredentials.map((credential) => <tr key={credential.id} className="border-t border-slate-100"><td className="p-3">{credential.title}<span className="block text-xs text-slate-500">{credential.tags?.join(", ") || "No tags"}</span></td><td className="p-3">{credential.accountType.replaceAll("_", " ")}</td><td className="p-3">{credential.clientId}</td><td className="p-3">{credential.environment || "â€”"}</td><td className="p-3">{credential.expiresAt ? new Date(credential.expiresAt).toLocaleDateString() : "Never"}</td><td className="p-3 capitalize">{credential.status}</td></tr>)}</tbody></table>{!apiCredentials.length && <p className="p-4 text-sm text-slate-500">No API credentials saved yet.</p>}</div>}
-                {accountTab === "Add manually" && manualCategory === "cloud_application" && <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200"><div className="border-b border-slate-200 px-4 py-3"><h2 className="font-semibold">Cloud application accounts</h2><p className="mt-1 text-sm text-slate-500">Credentials are validated with the provider before saving. Secret values are encrypted and never returned.</p></div><table className="w-full min-w-[850px] text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">Title</th><th className="p-3">Provider</th><th className="p-3">Account details</th><th className="p-3">Environment</th><th className="p-3">Validated</th><th className="p-3">Status</th></tr></thead><tbody>{cloudApplicationAccounts.map((account) => <tr key={account.id} className="border-t border-slate-100"><td className="p-3">{account.title}<span className="block text-xs text-slate-500">{account.tags?.join(", ") || "No tags"}</span></td><td className="p-3">{{ microsoft_entra: "Microsoft Entra ID", aws: "Amazon Web Services (AWS)", google_workspace: "Google Workspace", azure_key_vault: "Azure Key Vault" }[account.provider] || account.provider}</td><td className="p-3">{account.configuration.clientId || account.configuration.accessKeyId || account.configuration.serviceAccountEmail || account.configuration.vaultUrl}</td><td className="p-3">{account.environment || "â€”"}</td><td className="p-3">{new Date(account.validatedAt).toLocaleString()}</td><td className="p-3 capitalize">{account.status}</td></tr>)}</tbody></table>{!cloudApplicationAccounts.length && <p className="p-4 text-sm text-slate-500">No cloud application accounts saved yet.</p>}</div>}
-                {accountTab === "Add manually" && manualCategory === "web_account" && <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200"><div className="border-b border-slate-200 px-4 py-3"><h2 className="font-semibold">Web accounts</h2><p className="mt-1 text-sm text-slate-500">Website passwords are encrypted and never shown in this list.</p></div><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">Title</th><th className="p-3">Website</th><th className="p-3">Username</th><th className="p-3">Environment</th><th className="p-3">Tags</th><th className="p-3">Status</th></tr></thead><tbody>{webAccounts.map((account) => <tr key={account.id} className="border-t border-slate-100"><td className="p-3">{account.title}</td><td className="p-3">{account.websiteUrl}</td><td className="p-3">{account.username}</td><td className="p-3">{account.environment || "â€”"}</td><td className="p-3">{account.tags?.join(", ") || "â€”"}</td><td className="p-3 capitalize">{account.status}</td></tr>)}</tbody></table>{!webAccounts.length && <p className="p-4 text-sm text-slate-500">No web accounts saved yet.</p>}</div>}
-                {accountTab === "Add manually" && manualCategory === "server" && <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200"><div className="border-b border-slate-200 px-4 py-3"><h2 className="font-semibold">Server accounts</h2><p className="mt-1 text-sm text-slate-500">Validated SSH or WinRM endpoints and account metadata. Credentials are never returned here.</p></div><table className="w-full min-w-[1000px] text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">Server</th><th className="p-3">OS</th><th className="p-3">Protocol</th><th className="p-3">Host / port</th><th className="p-3">Username</th><th className="p-3">Purpose</th><th className="p-3">Auth</th><th className="p-3">Environment</th><th className="p-3">Status</th></tr></thead><tbody>{serverAccounts.map((account) => <tr key={account.id} className="border-t border-slate-100"><td className="p-3">{account.title}<span className="block text-xs text-slate-500">{account.tags?.join(", ") || "No tags"}</span></td><td className="p-3 uppercase">{account.osType}</td><td className="p-3">{account.connectionProtocol === "winrm_https" ? "WinRM HTTPS" : "SSH"}</td><td className="p-3">{account.host}:{account.port}</td><td className="p-3">{account.username}</td><td className="p-3 capitalize">{account.accountType}</td><td className="p-3">{account.authType === "ssh_key" ? "SSH key" : "Password"}</td><td className="p-3">{account.environment || "â€”"}</td><td className="p-3 capitalize">{account.status}</td></tr>)}</tbody></table>{!serverAccounts.length && <p className="p-4 text-sm text-slate-500">No server accounts saved yet.</p>}</div>}
                 {accountTab === "Import from files" && <AccountBulkImport accessToken={accessToken} onImportComplete={refreshAccountLists} />}
                 {accountTab === "Import from directory" && <DirectoryIntegration accessToken={accessToken} adminProfile={adminProfile} />}
-              </> : activePage === "Cloud Asset" && !isSuperAdmin ? <div className="space-y-3"><h1 className="text-xl font-semibold">AWS Cloud Accounts</h1><p className="text-sm">Manage AWS broker accounts, role profiles, and temporary grants in Connections.</p><button type="button" className="rw-action rw-primary" onClick={() => navigateBrowser("/connections/aws")}>Open AWS role profiles</button></div> : activePage === "PAM" ? <Suspense fallback={<p role="status">Loading PAM overview?</p>}><PamOverview accessToken={accessToken}/></Suspense> : activePage === "Smart Group" && !isSuperAdmin ? <Suspense fallback={<p role="status">Loading Smart Groups...</p>}><SmartGroupsWorkspace token={accessToken} profile={adminProfile} route={route}/></Suspense> : activePage === "Users & groups" ? <AdminUsers accessToken={accessToken} adminProfile={adminProfile} /> : activePage === "MongoDB console" ? <Suspense fallback={<p role="status">Opening MongoDB console...</p>}><MongoConsole accessToken={accessToken} sessionId={route.consoleSessionId}/></Suspense> : activePage === "SQL console" ? <Suspense fallback={<p role="status">Opening SQL console...</p>}><SqlConsole key={route.consoleSessionId} accessToken={accessToken} sessionId={route.consoleSessionId}/></Suspense> : activePage === "MySQL console" ? <Suspense fallback={<p role="status">Opening MySQL console...</p>}><MysqlConsole accessToken={accessToken} sessionId={route.consoleSessionId}/></Suspense> : activePage === "Integrations" ? <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-slate-500">Loading Connections...</p>}><ConnectionsWorkspace accessToken={accessToken}/></Suspense> : activePage === "Identity providers" ? <DirectoryIntegration accessToken={accessToken} adminProfile={adminProfile} /> : activePage === "Security settings" ? <>
-                <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">Two-factor authentication is required for administrator access. Select your method during first-time enrollment.</p>
+              </> : activePage === "Cloud Asset" && !isSuperAdmin ? <div className="space-y-3"><h1 className="text-xl font-semibold">AWS Cloud Accounts</h1><p className="text-sm">Manage AWS broker accounts, role profiles, and temporary grants in Connections.</p><button type="button" className="rw-action rw-primary" onClick={() => navigateBrowser("/connections/aws")}>Open AWS role profiles</button></div> : activePage === "PAM" ? <Suspense fallback={<p role="status">Loading PAM overview?</p>}><PamOverview accessToken={accessToken}/></Suspense> : activePage === "Smart Group" && !isSuperAdmin ? <Suspense fallback={<p role="status">Loading Smart Groups...</p>}><SmartGroupsWorkspace token={accessToken} profile={adminProfile} route={route}/></Suspense> : activePage === "Users & groups" ? <AdminUsers accessToken={accessToken} adminProfile={adminProfile} /> : activePage === "MongoDB console" ? <Suspense fallback={<p role="status">Opening MongoDB console...</p>}><MongoConsole accessToken={accessToken} sessionId={route.consoleSessionId}/></Suspense> : activePage === "SQL console" ? <Suspense fallback={<p role="status">Opening SQL console...</p>}><SqlConsole key={route.consoleSessionId} accessToken={accessToken} sessionId={route.consoleSessionId}/></Suspense> : activePage === "MySQL console" ? <Suspense fallback={<p role="status">Opening MySQL console...</p>}><MysqlConsole accessToken={accessToken} sessionId={route.consoleSessionId}/></Suspense> : activePage === "Integrations" ? <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-slate-500">Loading Connections...</p>}><ConnectionsWorkspace accessToken={accessToken}/></Suspense> : activePage === "Identity providers" ? <DirectoryIntegration accessToken={accessToken} adminProfile={adminProfile} /> : activePage === "Vault Security" && adminProfile?.role === "admin" ? <Suspense fallback={<p role="status">Loading Vault Security?</p>}><VaultSecurity token={accessToken}/></Suspense> : activePage === "Security settings" ? <>
+                {isSuperAdmin && <h1 className="text-2xl font-semibold text-slate-900">My security</h1>}
                 <div className={`mt-6 rounded-xl border p-4 ${adminProfile?.mfaEnabled ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}><p className={`font-semibold ${adminProfile?.mfaEnabled ? "text-emerald-800" : "text-amber-800"}`}>{adminProfile?.mfaEnabled ? "Two-factor authentication enabled" : "Two-factor enrollment required"}</p><p className="mt-1 text-sm text-slate-600">Current method: {adminProfile?.mfaMethod === "email" ? "Email code" : adminProfile?.mfaMethod === "microsoft_authenticator" ? "Microsoft Authenticator" : "Google Authenticator"}.</p></div>
                 {mfaAction === "idle" && adminProfile?.totpEnabled && <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                  <form onSubmit={beginMfaReset} className="rounded-xl border border-slate-200 p-4"><h2 className="font-semibold">Switch authenticator app</h2><p className="mt-1 text-sm text-slate-500">Verify with your currently enrolled authenticator code or a recovery code. Scan the replacement QR into Google Authenticator, Microsoft Authenticator, or both before confirming. Existing sessions will be signed out.</p><label className="mt-4 block text-sm font-medium">Authenticator app<select value={replacementMfaMethod} onChange={(event) => setReplacementMfaMethod(event.target.value)} className="auth-input mt-2"><option value="google_authenticator">Google Authenticator (or both apps)</option><option value="microsoft_authenticator">Microsoft Authenticator (or both apps)</option></select></label><label className="mt-4 block text-sm font-medium">Current authenticator or recovery code<input required value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/[^a-fA-F0-9-]/g, "").slice(0, 35))} className="auth-input mt-2" autoComplete="one-time-code" /></label><button disabled={mfaBusy} className="mt-4 rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white">{mfaBusy ? "Startingâ€¦" : "Show new QR code"}</button></form>
-                  <form onSubmit={regenerateMfaRecoveryCodes} className="rounded-xl border border-slate-200 p-4"><h2 className="font-semibold">Regenerate recovery codes</h2><p className="mt-1 text-sm text-slate-500">Confirm with a fresh authenticator code. This invalidates every previous recovery code.</p><label className="mt-4 block text-sm font-medium">Current 6-digit code<input required inputMode="numeric" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))} className="auth-input mt-2 text-center tracking-[.35em]" /></label><button disabled={mfaBusy} className="mt-4 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">{mfaBusy ? "Regeneratingâ€¦" : "Regenerate recovery codes"}</button></form>
+                  <form onSubmit={beginMfaReset} className="rounded-xl border border-slate-200 p-4"><h2 className="font-semibold">Switch authenticator app</h2><p className="mt-1 text-sm text-slate-500">Verify with your currently enrolled authenticator code or a recovery code. Scan the replacement QR into Google Authenticator, Microsoft Authenticator, or both before confirming. Existing sessions will be signed out.</p><label className="mt-4 block text-sm font-medium">Authenticator app<select value={selectedMfaMethod} onChange={(event) => setReplacementMfaMethod(event.target.value)} className="auth-input mt-2"><option value="google_authenticator">Google Authenticator (or both apps)</option><option value="microsoft_authenticator">Microsoft Authenticator (or both apps)</option></select></label><label className="mt-4 block text-sm font-medium">Current authenticator or recovery code<input required value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/[^a-fA-F0-9-]/g, "").slice(0, 35))} className="auth-input mt-2" autoComplete="one-time-code" /></label><button disabled={mfaBusy} className="mt-4 rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white">{mfaBusy ? "Startingâ€¦" : "Show new QR code"}</button></form>
+                  <form onSubmit={regenerateMfaRecoveryCodes} className="rounded-xl border border-slate-200 p-4"><h2 className="font-semibold">Regenerate recovery codes</h2><p className="mt-1 text-sm text-slate-500">Confirm with a fresh authenticator code. This invalidates every previous recovery code.</p><label className="mt-4 block text-sm font-medium">Current 6-digit code<input required inputMode="numeric" maxLength={6} value={recoveryVerificationCode} onChange={(event) => setRecoveryVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))} className="auth-input mt-2 text-center tracking-[.35em]" /></label><button disabled={mfaBusy} className="mt-4 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700">{mfaBusy ? "Regeneratingâ€¦" : "Regenerate recovery codes"}</button></form>
                 </div>}
                 {mfaAction === "idle" && adminProfile?.mfaMethod === "email" && <p className="mt-5 text-sm text-slate-500">Email verification codes are sent to your registered email address.</p>}
                 {mfaAction === "enroll" && mfaEnrollment && <form onSubmit={confirmMfaReset} className="mt-6 max-w-md rounded-xl border border-slate-200 p-4"><p className="font-semibold">Scan replacement authenticator</p><p className="mt-1 text-sm text-slate-500">Add this QR to each authenticator app you want to use. Then verify using a code from either one.</p><img src={mfaEnrollment.qrCodeDataUrl} alt="Replacement authenticator QR code" className="mx-auto my-4 h-48 w-48 bg-white p-2" /><p className="text-xs text-slate-500">Manual setup key</p><code className="mt-1 block break-all rounded bg-slate-50 p-2 text-xs">{mfaEnrollment.secret}</code><label className="mt-4 block text-sm font-medium">Current 6-digit code<input required inputMode="numeric" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))} className="auth-input mt-2 text-center tracking-[.35em]" /></label><button disabled={mfaBusy} className="mt-4 rounded-lg bg-[#173b37] px-4 py-2.5 text-sm font-semibold text-white">{mfaBusy ? "Verifyingâ€¦" : "Verify replacement"}</button></form>}
@@ -683,6 +776,7 @@ export default function PamApp({ onSignOut, adminProfile, accessToken }) {
             </>}
           </div>
         </section>
+        <WorkspaceCompany name={companyName} className="md:hidden" />
         <SolutionFooter />
       </main>
     </div>

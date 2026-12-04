@@ -1,3 +1,5 @@
+import { isSafeAppPath } from '../../app/appPath.mjs';
+
 export const userPaths = {
   Dashboard: '/user/dashboard',
   'My Assets': '/user/assets',
@@ -9,7 +11,9 @@ export const userPaths = {
 const idPattern = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 
 export function resolveUserRoute(location) {
-  const url = new URL(location, 'http://localhost');
+  const raw = typeof location === 'string' ? location.replace(/^https?:\/\/[^/\\?#\s]+(?=\/|$)/i, '') : '';
+  const valid = isSafeAppPath(raw);
+  const url = new URL(valid ? raw : '/', 'http://localhost');
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const connection = path.match(new RegExp(`^/user/assets/(${idPattern})/connect$`, 'i'));
   const session = path.match(new RegExp(`^/user/sessions/(${idPattern})$`, 'i'));
