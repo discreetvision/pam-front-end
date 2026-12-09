@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveRoute, pagePath, userPaths, accountPaths, connectionPaths, platformNavigation, platformRedirect, tenantDetailPath } from '../src/features/pam/routes.mjs';
+import { resolveRoute, pagePath, userPaths, accountPaths, connectionPaths, platformNavigation, platformRedirect, tenantDetailPath } from '../src/app/routing/routes.mjs';
 
 test('tenant details have a stable platform URL and invalid IDs fall back', () => {
   const id = '01234567-89ab-4cde-8fab-0123456789ab';

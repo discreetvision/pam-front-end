@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, KeyRound } from "lucide-react";
-import ProductBrand from "../../components/ProductBrand";
+import ProductBrand from "../../shared/ui/ProductBrand";
 import { adminAuthApi } from "./adminAuthApi";
 
 export function AdminInvitationPage({ token }) {

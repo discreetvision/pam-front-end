@@ -1,6 +1,7 @@
-import { requestJson } from "../../services/requestJson.mjs";
+import { apiBaseUrl } from '../../shared/config/environment';
+import { requestJson } from "../../shared/api/requestJson.mjs";
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
+
 
 const ADMIN_AUTH_PATH = "/api/v1/admin/auth";
 const ADMIN_API_PATH = "/api/v1/admin";
@@ -9,7 +10,7 @@ const ADMIN_IMPORT_PATH = "/api/v1/admin/admin-import";
 const ACCOUNT_IMPORT_PATH = "/api/v1/admin/accounts/imports";
 
 async function request(endpoint, { token, ...options } = {}) {
-  return requestJson(`${API_BASE_URL}${endpoint}`, {
+  return requestJson(`${apiBaseUrl}${endpoint}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -22,11 +23,11 @@ async function request(endpoint, { token, ...options } = {}) {
 const post = (path, body, token) => request(path, { method: "POST", body: JSON.stringify(body), token });
 async function uploadAdminImport(token, organizationId, file) {
   const form = new FormData(); form.append("organizationId", organizationId); form.append("file", file);
-  return requestJson(`${API_BASE_URL}${ADMIN_IMPORT_PATH}/uploads`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form }, { fallback: "Unable to upload the administrator import file. Try again." });
+  return requestJson(`${apiBaseUrl}${ADMIN_IMPORT_PATH}/uploads`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form }, { fallback: "Unable to upload the administrator import file. Try again." });
 }
 async function uploadAccountImport(token, file) {
   const form = new FormData(); form.append("file", file);
-  return requestJson(`${API_BASE_URL}${ACCOUNT_IMPORT_PATH}/uploads`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form }, { fallback: "Unable to upload the account import file. Try again." });
+  return requestJson(`${apiBaseUrl}${ACCOUNT_IMPORT_PATH}/uploads`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form }, { fallback: "Unable to upload the account import file. Try again." });
 }
 
 export const adminAuthApi = {
@@ -85,6 +86,7 @@ export const adminAuthApi = {
   addMssqlAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/mssql`, details, token),
   addOracleAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/oracle`, details, token),
   addServerAccount: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/servers/${details.osType === "windows" ? "windows" : "linux-macos"}`, details, token),
+  addNetworkDeviceAccount: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/network-devices/ssh`, details, token),
   listServerAccounts: (token) => request(`${ADMIN_ACCOUNT_PATH}/servers`, { token }),
   updateServerHostKey: (token, id, sshHostPublicKey) => request(`${ADMIN_ACCOUNT_PATH}/servers/${encodeURIComponent(id)}/ssh-host-key`, {
     method: "PUT", token, body: JSON.stringify({ sshHostPublicKey }),
@@ -106,7 +108,7 @@ export const adminAuthApi = {
 };
 
 async function downloadImportFile(path, token, filename) {
-  const response = await fetch(`${API_BASE_URL}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  const response = await fetch(`${apiBaseUrl}${path}`, { headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) { let payload = {}; try { payload = await response.json(); } catch {} throw new Error(payload.message || "Unable to download file."); }
   const url = URL.createObjectURL(await response.blob()); const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
 }

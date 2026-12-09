@@ -1,5 +1,5 @@
-import ProductBrand from "../../components/ProductBrand";
-import SolutionFooter from "../../components/SolutionFooter";
+import ProductBrand from "../../shared/ui/ProductBrand";
+import SolutionFooter from "../../shared/ui/SolutionFooter";
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export default function UserSignIn({ newPassword, setNewPassword, code, setCode, pending, enrollment, error, busy, finish, onReset, onRetryEnrollment }) {

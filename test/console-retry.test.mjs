@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { retryAfterSeconds } from '../src/features/pam/connections/retryAfter.mjs';
+import { retryAfterSeconds } from '../src/features/connections/retryAfter.mjs';
 
 test('Retry-After handles seconds, HTTP dates and absent/invalid values', () => {
   assert.equal(retryAfterSeconds('27'), 27);
@@ -13,8 +13,10 @@ test('Retry-After handles seconds, HTTP dates and absent/invalid values', () => 
 });
 
 test('Connection requests preserve rate-limit timing for JSON and plain text errors', async () => {
-  const path = new URL('../src/features/pam/connections/connectionApi.js', import.meta.url);
-  const source = (await readFile(path, 'utf8')).replace('import.meta.env.VITE_API_BASE_URL', "''").replace("'./retryAfter.mjs'", JSON.stringify(new URL('../src/features/pam/connections/retryAfter.mjs', import.meta.url).href));
+  const path = new URL('../src/features/connections/connectionApi.js', import.meta.url);
+  const source = (await readFile(path, 'utf8'))
+    .replace("import { apiBaseUrl } from '../../shared/config/environment';", "const apiBaseUrl = '';")
+    .replace("'./retryAfter.mjs'", JSON.stringify(new URL('./retryAfter.mjs', path).href));
   const { connectionApi } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
   const original = globalThis.fetch;
   try {

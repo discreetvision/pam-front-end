@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveUserRoute, userPaths, withQuery, connectionPath } from '../src/features/user/userRoutes.mjs';
-import { navigateUser, followUserLink } from '../src/features/user/userNavigation.mjs';
-import { isSafeAppPath, navigateApp } from '../src/app/appPath.mjs';
-import { resolveRoute } from '../src/features/pam/routes.mjs';
+import { resolveUserRoute, userPaths, withQuery, connectionPath } from '../src/features/user/routing/userRoutes.mjs';
+import { navigateUser, followUserLink } from '../src/features/user/routing/userNavigation.mjs';
+import { isSafeAppPath, navigateApp } from '../src/app/routing/appPath.mjs';
+import { resolveRoute } from '../src/app/routing/routes.mjs';
 const id='01a1cfba-64f6-7142-9b26-9787fab21e77';
 
 test('route parsing rejects raw and encoded dot segments before normalization', () => {
   const unsafe = ['/user/assets/../profile', '/user/%2e%2e/user/assets',
     '/connections/%2e/assets', '/smart-groups/%252e%252e/dashboard', '/user/a%2fb/profile',
-    '/user/a%5cb/profile', '//example.com/user/profile', '/user/%zz/profile'];
+    '/user/a%5cb/profile', '//example.com/user/profile', '/user/%zz/profile',
+    '/accounts/directory/../', '/accounts/directory/%2e%2e/'];
   for (const path of unsafe) {
     assert.equal(isSafeAppPath(path), false, path);
     assert.equal(resolveUserRoute(path).found, false, path);
@@ -19,6 +20,13 @@ test('route parsing rejects raw and encoded dot segments before normalization', 
   assert.equal(resolveUserRoute('/user/assets?q=a%2Fb').search, 'a/b');
   assert.equal(resolveRoute('/connections/assets').connectionView, 'assets');
   assert.equal(resolveRoute('/smart-groups/assignments').smartView, 'assignments');
+});
+
+test('address-bar dot segments normalize before PAM receives the URL', () => {
+  const url = new URL('http://localhost:5173/accounts/directory/../');
+  assert.equal(url.pathname, '/accounts/');
+  assert.equal(resolveRoute(url.pathname).accountTab, 'Discover accounts');
+  assert.equal(resolveRoute('/accounts/directory').accountTab, 'Import from directory');
 });
 
 test('all user tabs have stable deep links and refresh resolves the same page',()=>{

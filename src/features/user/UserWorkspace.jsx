@@ -1,16 +1,16 @@
-import { getCurrentLocation } from '../workspace/browserLocation';
-import RecentCommandActivity from '../workspace/RecentCommandActivity';
-import useModalFocus from '../workspace/useModalFocus';
+import { getCurrentLocation } from '../session-access/browserLocation';
+import RecentCommandActivity from '../sessions/RecentCommandActivity';
+import useModalFocus from '../../shared/hooks/useModalFocus';
 import {Terminal,Globe,X} from 'lucide-react';
-import {resourcePaths} from './resourcePaths.mjs';
+import {resourcePaths} from './routing/resourcePaths.mjs';
 import { useEffect, useState } from 'react';
 import { LayoutDashboard, Database, ClipboardList, Monitor, UserRound, Plus, Search } from 'lucide-react';
-import WorkspaceShell, { Empty, Panel } from '../workspace/WorkspaceShell';
-import { workspaceApi, active } from '../workspace/workspaceApi';
-import useUserRoute, { navigateUser } from './useUserRoute';
-import { userPaths, withQuery, connectionPath } from './userRoutes.mjs';
+import WorkspaceShell, { Empty, Panel } from '../../shared/ui/workspace/WorkspaceShell';
+import { workspaceApi, active } from '../../shared/api/workspaceApi';
+import useUserRoute, { navigateUser } from './routing/useUserRoute';
+import { userPaths, withQuery, connectionPath } from './routing/userRoutes.mjs';
 import { UserDashboard, UserAssets, UserRequests, UserSessions, UserProfile, UserRequestForm } from './UserWorkspaceViews';
-import SessionEvidence from '../workspace/SessionEvidence';
+import SessionEvidence from '../audit/SessionEvidence';
 import { UserLink, LoadingCards } from './UserWorkspaceUi';
 import './user-workspace.css';
 

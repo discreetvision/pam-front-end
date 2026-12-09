@@ -1,4 +1,4 @@
-import { followUserLink } from './userNavigation.mjs';
+import { followUserLink } from './routing/userNavigation.mjs';
 export function UserLink({ to, children, className = 'rw-action', ...props }) {
   return <a href={to} onClick={event => followUserLink(event, to)} className={className} {...props}>{children}</a>;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import ProductBrand from "../../components/ProductBrand";
-import SolutionFooter from "../../components/SolutionFooter";
-import { ArrowLeft, CheckCircle2, Copy, Eye, EyeOff, KeyRound, LockKeyhole, QrCode, ShieldCheck, Smartphone } from "lucide-react";
+import ProductBrand from "../../shared/ui/ProductBrand";
+import SolutionFooter from "../../shared/ui/SolutionFooter";
+import { ArrowLeft, CheckCircle2, Copy, Eye, EyeOff, KeyRound, LockKeyhole, QrCode, ShieldCheck } from "lucide-react";
 import { adminAuthApi } from "./adminAuthApi";
 
 

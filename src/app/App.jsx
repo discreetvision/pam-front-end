@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import PamApp from "../features/pam/PamApp";
+import PamApp from "../features/admin/PamApp";
 import { AdminAuthPage } from "../features/auth/AdminAuthPage";
 import { clearStoredSession, readStoredSession, writeStoredSession } from "../features/auth/authStorage";
 import { adminAuthApi } from "../features/auth/adminAuthApi";
 import { AdminInvitationPage } from "../features/auth/AdminInvitationPage";
-import SolutionFooter from "../components/SolutionFooter";
-import { pagePath } from "../features/pam/routes.mjs";
-const TeamLeadWorkspace = lazy(() => import('../features/workspace/TeamLeadWorkspace'));
+import SolutionFooter from "../shared/ui/SolutionFooter";
+import { pagePath } from "./routing/routes.mjs";
+const TeamLeadWorkspace = lazy(() => import('../features/team-lead/TeamLeadWorkspace'));
 import UserPortal from '../features/user/UserPortal';
 
 export default function App() {
