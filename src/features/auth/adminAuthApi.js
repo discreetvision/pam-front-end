@@ -76,9 +76,9 @@ export const adminAuthApi = {
     `${ADMIN_ACCOUNT_PATH}/metadata/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,
     { method: "DELETE", token },
   ),
-  updateDatabaseCa: (token, id, trustedCa) => request(
+  updateDatabaseCa: (token, id, details) => request(
     `${ADMIN_ACCOUNT_PATH}/credentials/database/${encodeURIComponent(id)}/ca`,
-    { method: "PUT", token, body: JSON.stringify({ trustedCa }) },
+    { method: "PUT", token, body: JSON.stringify(details) },
   ),
   updatePostgresTls: (token, id, details) => post(ADMIN_ACCOUNT_PATH + "/credentials/postgres/" + encodeURIComponent(id) + "/tls", details, token),
   addPostgresAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/postgres`, details, token),
@@ -86,6 +86,9 @@ export const adminAuthApi = {
   addOracleAccountCredentials: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/credentials/oracle`, details, token),
   addServerAccount: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/servers/${details.osType === "windows" ? "windows" : "linux-macos"}`, details, token),
   listServerAccounts: (token) => request(`${ADMIN_ACCOUNT_PATH}/servers`, { token }),
+  updateServerHostKey: (token, id, sshHostPublicKey) => request(`${ADMIN_ACCOUNT_PATH}/servers/${encodeURIComponent(id)}/ssh-host-key`, {
+    method: "PUT", token, body: JSON.stringify({ sshHostPublicKey }),
+  }),
   addApiCredential: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/api-credentials`, details, token),
   listApiCredentials: (token) => request(`${ADMIN_ACCOUNT_PATH}/api-credentials`, { token }),
   addWebAccount: (token, details) => post(`${ADMIN_ACCOUNT_PATH}/web-accounts`, details, token),

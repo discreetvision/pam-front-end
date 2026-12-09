@@ -1,3 +1,5 @@
+import {getCurrentLocation} from './browserLocation';
+import RequestLocation, {RequestLocationNotice} from './RequestLocation';
 ﻿import { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight, ClipboardCheck, Clock3, Download, Monitor, Users } from 'lucide-react';
 import DashboardRows from '../../components/DashboardRows';
@@ -42,13 +44,12 @@ export default function TeamLeadDashboard({ token, revision, onGroups }) {
 
   async function submit(event) {
     event.preventDefault();
-    const duration = new FormData(event.currentTarget).get('approvalMinutes');
     setBusy(true);
     setError('');
     try {
       const result = dialog.request
-        ? await workspaceApi('/api/v1/admin/smart-groups/requests/' + dialog.request.id + '/decision', token, 'POST', { decision: dialog.action, note: reason, ...(duration ? { durationMinutes: Number(duration) } : {}) })
-        : await workspaceApi(endpoint + '/requests', token, 'POST', { kind: dialog.action, reason, ...(userId ? { userId } : {}) });
+        ? await workspaceApi('/api/v1/admin/smart-groups/requests/' + dialog.request.id + '/decision', token, 'POST', { decision: dialog.action, note: reason.trim() })
+        : await workspaceApi(endpoint + '/requests', token, 'POST', { kind: dialog.action, reason, location: await getCurrentLocation(), ...(userId ? { userId } : {}) });
       setNotice(result.message);
       setDialog(null);
       setRefresh(n => n + 1);
@@ -90,7 +91,7 @@ export default function TeamLeadDashboard({ token, revision, onGroups }) {
     </div>
 
     <div id="lead-approvals"><Panel title="Pending approvals" action={<span className="lead-panel-count">{data.approvals.length}</span>}>
-      <DashboardRows rows={data.approvals} label="Pending approvals" hideSinglePage>{rows =>
+      <DashboardRows rows={data.approvals} label="Pending approvals" fixedPageSize={5} hideSinglePage>{rows =>
         <Table columns={['Member / asset', 'Reason', 'Requested window', 'Actions']} rows={rows.map(row => [
           <div className="lead-request-label"><strong>{row.member}</strong><span>{row.asset} · {row.level}</span>
             {row.urgent && <span className="lead-urgent">Urgent</span>}{row.waiting && <span className="lead-waiting">Waiting 4+ hours</span>}</div>,
@@ -163,20 +164,19 @@ export default function TeamLeadDashboard({ token, revision, onGroups }) {
       </div>
     </div>
 
-    {dialog && <div className="rw-modal-backdrop"><section className="rw-modal" role="dialog" aria-modal="true" aria-labelledby="lead-action-title">
+    {dialog && <div className="rw-modal-backdrop"><section className={dialog.request&&dialog.action!=='info'?'rw-modal rw-review-modal':'rw-modal'} role="dialog" aria-modal="true" aria-labelledby="lead-action-title">
       <div className="rw-panel-head"><h2 id="lead-action-title">{decisions[dialog.action] || requests[dialog.action]}</h2>
         <button className="rw-action" disabled={busy} onClick={() => setDialog(null)}>Close</button></div>
       <form className="rw-form" onSubmit={submit}>
         {dialog.request && <p>{dialog.request.member} · {dialog.request.asset}</p>}
-        {dialog.action === 'approve' && dialog.request?.approvalLimit >= 5 && <label>Approved minutes
-          <input name="approvalMinutes" type="number" min={5} max={dialog.request.approvalLimit} step={1} defaultValue={dialog.request.approvalLimit} required disabled={busy} />
-        </label>}
+        {dialog.request && <RequestLocation location={dialog.request.browserLocation}/>}
+        {!dialog.request && <RequestLocationNotice/>}
         {dialog.action === 'access_help' && <label>Member<select required value={userId} onChange={event => setUserId(event.target.value)}>
           <option value="">Choose a member</option>{data.members.map(member => <option value={member.id} key={member.id}>{member.name}</option>)}
         </select></label>}
-        <label>{dialog.action === 'info' ? 'Question' : dialog.request ? 'Review note' : 'Assets and business reason'}
-          <textarea autoFocus rows={4} maxLength={1000} minLength={!dialog.request || dialog.action === 'info' ? 10 : undefined}
-            required={!dialog.request || dialog.action === 'info'} value={reason} onChange={event => setReason(event.target.value)}/></label>
+        <label>{dialog.action === 'info' ? 'Question' : dialog.request ? 'Reason' : 'Assets and business reason'}
+          <textarea autoFocus rows={dialog.request&&dialog.action!=='info'?5:4} maxLength={1000} minLength={!dialog.request || dialog.action === 'info' ? 10 : 3}
+            required value={reason} onChange={event => setReason(event.target.value)}/></label>
         {error && <p className="rw-message rw-error" role="alert">{error}</p>}
         <button className="rw-action rw-primary" disabled={busy}>{busy ? 'Saving…' : dialog.request ? 'Confirm' : 'Send to administrator'}</button>
       </form>

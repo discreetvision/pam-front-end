@@ -7,6 +7,7 @@ import { navigateBrowser } from '../useBrowserRoute';
 import { awsConnectionPath } from '../routes.mjs';
 import { Modal } from '../users/UserImportDialogs';
 import { primary, secondary, Status } from '../users/UserUi';
+const PAGE_SIZE = 9;
 const directSql = ["postgresql", "oracle", "mssql"];
 const databaseConsoles = ["mysql", "mongodb", ...directSql];
 const icons = { database: Database, server: Monitor, web: Globe, api: KeyRound, cloud: Cloud };
@@ -19,7 +20,7 @@ export default function AccountConnectionInventory({ accessToken, refreshKey, mo
   const api = (path, method, body) => connectionApi(accessToken, path, method, body);
   useEffect(() => {
     let active = true; setLoading(true); setError('');
-    api(`/inventory?${new URLSearchParams({ protocol, query: search, page: String(page) })}`).then(result => { if (active) setData(result); }).catch(err => { if (active) setError(err.message); }).finally(() => { if (active) setLoading(false); });
+    api(`/inventory?${new URLSearchParams({ protocol, query: search, page: String(page), pageSize: String(PAGE_SIZE) })}`).then(result => { if (active) setData(result); }).catch(err => { if (active) setError(err.message); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [accessToken, protocol, search, page, revision, refreshKey]);
   useEffect(() => { const timer = setInterval(() => { if (document.visibilityState === 'visible') setRevision(value => value + 1); }, 30000); return () => clearInterval(timer); }, []);
@@ -79,17 +80,17 @@ export default function AccountConnectionInventory({ accessToken, refreshKey, mo
         {account.username && <dl className="connection-card-account"><dt>Account</dt><dd>{account.username}</dd></dl>}
         <footer className="connection-launch-actions">
           {(assetMode || !canLaunch) && <button className={secondary} onClick={() => setDetails(account)}>Details</button>}
-          {canLaunch && <button className={primary} disabled={busy || account.status !== 'active'} onClick={() => {
+          {!assetMode && canLaunch && <button type="button" className={primary + " connection-connect-button"} aria-label={"Connect to " + account.title} disabled={busy || account.status !== 'active'} onClick={() => {
             if (aws) navigateBrowser(awsConnectionPath(account.id));
             else if (hasConsole) setLaunchAccount(account);
             else connect(account, 'web');
-          }}><ArrowUpRight size={15}/> {aws ? 'Connect to AWS' : 'Launch'}</button>}
+          }}><ArrowUpRight size={15}/> Connect</button>}
         </footer>
       </article>;
     })}</div>
-    {!data.accounts.length && <div className="connection-empty"><Database size={30}/><h3>{loading ? 'Loading saved accounts…' : 'No matching accounts'}</h3><p>Add an account in Accounts or adjust these filters.</p><button className={secondary+' mt-4'} onClick={() => navigateBrowser('/accounts')}>Open Accounts <ArrowUpRight size={13}/></button></div>}
-    <div className="flex items-center justify-between text-xs text-slate-500"><span>{data.total} matching {assetMode ? 'resources' : 'accounts'} · Page {page}</span><div className="flex gap-2"><button className={secondary} disabled={loading || page === 1} onClick={() => setPage(value => value - 1)}>Previous</button><button className={secondary} disabled={loading || page * 25 >= data.total} onClick={() => setPage(value => value + 1)}>Next</button></div></div>
-    {launchAccount && <Modal title="Launch connection" subtitle={launchAccount.title} onClose={() => setLaunchAccount(null)}>
+    {!data.accounts.length && <div className="connection-empty"><Database size={30}/><h3>{loading ? 'Loading saved accounts…' : 'No matching accounts'}</h3><p>Adjust the filters to find a saved account.</p>{!assetMode && <button className={secondary+' mt-4'} onClick={() => navigateBrowser('/accounts')}>Open Accounts <ArrowUpRight size={13}/></button>}</div>}
+    <div className="flex items-center justify-between text-xs text-slate-500"><span>{data.total} matching {assetMode ? 'resources' : 'accounts'} · Page {page}</span><div className="flex gap-2"><button className={secondary} disabled={loading || page === 1} onClick={() => setPage(value => value - 1)}>Previous</button><button className={secondary} disabled={loading || page * PAGE_SIZE >= data.total} onClick={() => setPage(value => value + 1)}>Next</button></div></div>
+    {launchAccount && <Modal title="Choose how to connect" subtitle={launchAccount.title} onClose={() => setLaunchAccount(null)}>
       <div className="connection-mode-grid">
         {[['web', 'Web editor', Globe], ['terminal', 'Terminal', Terminal]].map(([mode, label, Icon]) =>
           <button key={mode} type="button" className={secondary} onClick={() => {

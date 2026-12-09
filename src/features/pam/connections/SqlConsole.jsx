@@ -66,7 +66,7 @@ export default function SqlConsole({ accessToken, sessionId }) {
       setResult(response);
       setHistory(entries => [...entries.slice(-19), { command: sql, result: response }]);
     } catch (cause) {
-      if ([401, 403, 404, 410].includes(cause.status)) setClosed(true);
+      if (cause.code === 'SCREEN_RECORDING_UNAVAILABLE' || [401, 403, 404, 410].includes(cause.status)) setClosed(true);
       setHistory(entries => [...entries.slice(-19), { command: sql, error: cause.message }]);
       setError(cause.message);
     } finally {
@@ -91,6 +91,7 @@ export default function SqlConsole({ accessToken, sessionId }) {
     <AdminDatabaseHeader provider={labels[session?.provider] || 'SQL'}
       title={session?.assetName || 'SQL console'} endpoint={session?.database}
       state={closed || (!session && error) ? 'Disconnected' : session ? 'Connected' : 'Connecting'}>
+      {session && !closed && <span className="text-xs font-semibold text-rose-700">Recording</span>}
       {session && !closed && <SessionCountdown deadline={session.expiresAt}/>}
       {session && <button type="button" className={secondary} disabled={pending || closed} onClick={disconnect}>
         <Unplug size={16}/> Disconnect

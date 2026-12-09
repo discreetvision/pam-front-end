@@ -68,8 +68,7 @@
 @media(max-width:1000px) { .connection-layout { grid-template-columns:1fr; gap:16px; } .connection-nav { flex-direction:row; overflow:auto; border:0; padding:0 0 5px; } .connection-nav a { flex-shrink:0; } }
 
 /* Compact provider cards; the workspace navigation retains pine blue. */
-.connection-account-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr)); gap:12px; }
-.connections-workspace .connection-account-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)); gap:16px; }
+.connection-account-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
 .connection-account-card { --provider:#155968; --provider-wash:#eff7f8; position:relative; overflow:hidden; padding:14px; border-radius:12px; border-top:3px solid var(--provider); box-shadow:0 2px 8px #17354805; }
 .connection-account-card[data-provider="mysql"] { --provider:#00758f; --provider-wash:#edf7fa; }
 .connection-account-card[data-provider="mongodb"] { --provider:#16763d; --provider-wash:#eef8f0; }
@@ -103,6 +102,42 @@
 .connection-launch-actions > button:last-child { margin-inline-start:auto; }
 .connection-mode-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .connection-mode-grid > button { min-height:44px; justify-content:center; }
+.connection-view-connections .connection-header h1 {
+  color:#18181b;
+  font-size:clamp(1.4rem, 1.15rem + .8vw, 1.8rem);
+  font-weight:700;
+  letter-spacing:-.035em;
+}
+.connection-view-connections .connection-header p {
+  color:#52525b;
+  font-size:.875rem;
+  line-height:1.5;
+}
+.connection-view-connections .connection-account-card {
+  display:flex;
+  flex-direction:column;
+  padding:18px;
+}
+.connection-view-connections .connection-account-card h3.connection-account-title {
+  font-size:1.04rem;
+  font-weight:700;
+  letter-spacing:-.02em;
+}
+.connection-view-connections .connection-card-endpoint {
+  color:#52525b;
+  font-family:ui-monospace, monospace;
+  font-size:.8rem;
+}
+.connection-view-connections .connection-launch-actions {
+  margin-top:auto;
+  padding-top:14px;
+}
+.connection-view-connections .connection-connect-button {
+  min-height:40px;
+  padding-inline:14px;
+  font-size:.875rem;
+  font-weight:700;
+}
 .db-console-mysql .db-console-icon { border-bottom:3px solid #f29111; }
 .db-console-mysql .db-console-tab.is-active { border-bottom:2px solid #f29111; }
 .db-console-mongo { --console-accent:#16763d; --console-wash:#eef8f0; --console-border:#d6e9dc; }
@@ -115,7 +150,8 @@
 .db-console-empty { min-height:110px; border-radius:10px; }
 .db-console-mysql .mysql-terminal { background:#102b38; border-color:#235066; }
 .db-console-header button { min-height:32px; padding:7px 10px; font-size:11px; }
-@media(max-width:767px) { .connection-account-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr)); } }
+@media(max-width:1100px) { .connection-account-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .connection-account-grid { grid-template-columns:minmax(0,1fr); } }
 
 .asset-activity { border:1px solid #dce7eb; border-radius:14px; overflow:hidden; background:#fff; }
 .asset-activity-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px; background:#f3f8fa; border-bottom:1px solid #e3edf0; }

@@ -1,7 +1,7 @@
 import GeolocationPolicyField from "./GeolocationPolicyField";
 import OperationProgress from '../../../components/OperationProgress';
-import {useState} from 'react';
-import {ArrowLeft,ArrowRight,Check,Eye,Layers,Users,ShieldCheck} from 'lucide-react';
+import {useId,useLayoutEffect,useRef,useState} from 'react';
+import { ArrowLeft,ArrowRight,Check,Eye,Layers,Minus,Plus,Users,ShieldCheck} from 'lucide-react';
 import {Panel,Empty} from '../../workspace/WorkspaceShell';
 const split=value=>[...new Set(value.split(',').map(s=>s.trim()).filter(Boolean))];
 export const blankGroup=kind=>({kind,name:'',description:'',mode:'manual',resourceKeys:[],userIds:[],rule:kind==='asset'?{types:[],environments:[],providers:[],tags:[]}:{departments:[],locations:[],authWays:[]},nestedGroupIds:[],ownerLeadId:null,allowLeadManage:false,status:'active'});
@@ -37,8 +37,53 @@ function databaseDrafts(stored){
    limits:{maxCommands:policy?.maxCommands??50,maxDailyCommands:policy?.maxDailyCommands??200,sessionMinutes:policy?.sessionMinutes??30,idleMinutes:policy?.idleMinutes??5},
    requireConfirmation:policy?.requireConfirmation??true,
    denied:policy?.deniedOperations??(provider==='mongodb'?['drop']:['DROP']),
+   customCommands:policy?.customDeniedCommands?.map(({operation,target})=>operation+' '+target).join('\n')||'',
    allowed:(policy?.allowedOperations|| (provider==='mysql'?['SELECT','SHOW','DESCRIBE']:provider==='mongodb'?['find','count','listCollections','listIndexes']:['SELECT'])).filter(operation=>operations.includes(operation))}];
  }));
+}
+function parseCustomCommands(value, operations) {
+ const lines=value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ if(lines.length>50)throw new Error('Enter up to 50 custom command rules.');
+ return lines.map((line,index)=>{
+  const match=/^(\S+)\s+([A-Za-z_][\w$]{0,119})$/.exec(line);
+  const operation=match&&operations.find(item=>item.toLowerCase()===match[1].toLowerCase());
+  if(!operation)throw new Error('Custom rule '+(index+1)+' needs a listed command and an exact table or collection name.');
+  return {operation,target:match[2]};
+ });
+}
+function CommandRuleRows({label, help, value, onChange, placeholder, maxRows, maxLength, required=false, invalid=false}) {
+ const rows=value.split(/\r?\n/);
+ const helpId=useId();
+ const list=useRef(null);
+ const focusIndex=useRef(null);
+ useLayoutEffect(()=>{
+  if(focusIndex.current===null)return;
+  list.current?.querySelectorAll('input')[focusIndex.current]?.focus();
+  focusIndex.current=null;
+ },[value]);
+ const needsValue=required&&!rows.some(row=>row.trim());
+
+ return <fieldset className="sg-command-rule-editor">
+  <legend>{label}</legend>
+  <small id={helpId}>{help}</small>
+  <div className="sg-command-rule-list" ref={list}>
+   {rows.map((row,index)=><div className="sg-command-rule-row" key={index}>
+    <input type="text" aria-label={label+' '+(index+1)} aria-describedby={helpId} aria-invalid={invalid||undefined}
+     required={needsValue&&index===0} maxLength={maxLength} value={row} placeholder={placeholder}
+     onChange={event=>onChange(rows.map((current,i)=>i===index?event.target.value:current).join('\n'))}/>
+    <button type="button" className="rw-action sg-command-rule-button" aria-label={'Remove rule '+(index+1)}
+     disabled={rows.length===1&&!row} onClick={()=>{
+      focusIndex.current=Math.max(0,Math.min(index,rows.length-2));
+      onChange(rows.filter((_,i)=>i!==index).join('\n'));
+     }}><Minus size={15} aria-hidden="true"/></button>
+    {index===rows.length-1&&<button type="button" className="rw-action sg-command-rule-button"
+     aria-label="Add command rule" disabled={rows.length>=maxRows} onClick={()=>{
+      focusIndex.current=rows.length;
+      onChange(value+'\n');
+     }}><Plus size={15} aria-hidden="true"/></button>}
+   </div>)}
+  </div>
+ </fieldset>;
 }
 function AllowedDatabases({ value, onChange, required, savedNames, oracle }) {
  const selected=split(value);
@@ -58,7 +103,17 @@ function AllowedDatabases({ value, onChange, required, savedNames, oracle }) {
 }
 export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,error}){
  const [draft,setDraft]=useState(initial),[preview,setPreview]=useState(null),[providerDrafts,setProviderDrafts]=useState(()=>databaseDrafts(initial.databasePolicy)),[cidrs,setCidrs]=useState(initial.rules.officeCidrs.join(', '));
- const [locationError,setLocationError]=useState("");
+ const [locationError,setLocationError]=useState(""),[locating,setLocating]=useState(false);
+ const [commandError,setCommandError]=useState(null);
+ const serverOptions=data.capabilities?.serverCommands||[];
+ const [serverCommands,setServerCommands]=useState(initial.rules.serverCommands?.commands||['identity','hostname']);
+ const [serverCommandText,setServerCommandText]=useState(()=>{
+  const previous=initial.rules.serverCommands;
+  return [
+   ...(previous?.directories||[]).map(path=>(path.startsWith('/')?'allow ls ':'allow Get-ChildItem ')+path),
+   ...(previous?.typedCommands||[]),
+  ].join('\n');
+ });
  const patch=(key,value)=>{setPreview(null);setDraft(d=>({...d,[key]:value}));};
  const rule=(key,value)=>{setPreview(null);setDraft(d=>({...d,rules:{...d.rules,[key]:value}}));};
  const group=data.groups.find(g=>g.id===draft.assetGroupId);
@@ -67,8 +122,12 @@ export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,erro
  const chosenAccount=accountOptions.find(source=>source.id===draft.accountId&&source.type===draft.accountType);
  const supportsAccountConsole=chosenAccount?.type==='database'&&Object.hasOwn(providerOperations,chosenAccount.provider.toLowerCase());
  const providers=accountScope?(supportsAccountConsole?[chosenAccount.provider.toLowerCase()]:[]):group?.databaseProviders||[];
+ const hasSsh=accountScope?chosenAccount?.protocol==='SSH':group?.hasSsh;
+ const showServerPolicy=hasSsh&&draft.level!=='view'&&!draft.deny;
+ const hasOtherAssets=accountScope?!!chosenAccount&&!supportsAccountConsole&&!hasSsh:group?.hasUnfilteredAssets;
  function updateProvider(provider,patch){
   setPreview(null);
+  setCommandError(null);
   setProviderDrafts(previous=>({...previous,[provider]:{...previous[provider],...patch}}));
  }
  const savedNames=accountScope&&supportsAccountConsole ? data.catalog.databaseHints?.[draft.accountId]||[] : null;
@@ -86,34 +145,47 @@ export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,erro
  const targetsList=draft.targetKind==='user_group'?data.groups.filter(g=>g.kind==='user').map(g=>({id:g.id,label:g.name})):draft.targetKind==='lead'?data.catalog.leads.map(u=>({id:u.id,label:u.displayName})):draft.targetKind==='team'?(data.catalog.teams||[]).map(team=>({id:team.id,label:team.name})):data.catalog.users.map(u=>({id:u.id,label:u.displayName+(u.status==='active'?'':' ('+u.status+')')}));
  const body=()=>{
   const {scope,...values}=draft;
-  const policies=Object.fromEntries(providers.filter(provider=>providerDrafts[provider].enabled).map(provider=>{
+  const {serverCommands:previousServerCommands,...assignmentRules}=values.rules;
+  const rules=showServerPolicy?{...assignmentRules,serverCommands:{
+   commands:serverCommands,directories:[],typedCommands:serverCommandText.split(/\r?\n/).map(line=>line.trim()).filter(Boolean),
+  }}:assignmentRules;
+  const policyProviders=draft.level!=='view'&&!draft.deny?providers:[];
+  const policies=Object.fromEntries(policyProviders.filter(provider=>providerDrafts[provider].enabled).map(provider=>{
    const entry=providerDrafts[provider];
-   const {allDatabases:previousAll,...previous}=entry.policy||{};
+   const {allDatabases:previousAll,customDeniedCommands:previousCommands,...previous}=entry.policy||{};
+   const customDeniedCommands=parseCustomCommands(entry.customCommands,providerOperations[provider]);
    return [provider,{...previous,...entry.limits,enabled:true,databases:entry.allDatabases?[]:split(entry.databases),
     ...(entry.allDatabases?{allDatabases:true}:{}),targets:split(entry.targets),allowedOperations:entry.allowed,requireConfirmation:entry.requireConfirmation,
-    deniedOperations:entry.denied}];
+    deniedOperations:entry.denied,...(customDeniedCommands.length?{customDeniedCommands}:{})}];
   }));
-  return {...values,assetGroupId:accountScope?null:draft.assetGroupId||null,accountId:accountScope?draft.accountId:null,
+  return {...values,rules,assetGroupId:accountScope?null:draft.assetGroupId||null,accountId:accountScope?draft.accountId:null,
    accountType:accountScope?draft.accountType:null,databasePolicy:draft.level!=='view'&&!draft.deny&&Object.keys(policies).length?policies:null};
  };
  async function submit(e){
   e.preventDefault();
+  if(locating)return;
   setLocationError("");
+  setCommandError(null);
   const fence=draft.rules.geolocation;
   if(fence && (!Number.isFinite(fence.latitude) || !Number.isFinite(fence.longitude))){
-   setLocationError("Use your current location to set the center before continuing.");
+   setLocationError("Enter a latitude and longitude, or use your current location.");
    return;
   }
-  if(fence && fence.accuracyMeters>=fence.radiusKm*1000){
-   setLocationError("Use a larger radius or capture a more accurate center.");
+  if(fence && (fence.accuracyMeters??0)>=fence.radiusKm*1000){
+   setLocationError("The allowed radius must be larger than the center point?s accuracy margin.");
    return;
+  }
+  for(const provider of draft.level!=='view'&&!draft.deny?providers:[]){
+   if(!providerDrafts[provider].enabled)continue;
+   try{parseCustomCommands(providerDrafts[provider].customCommands,providerOperations[provider]);}
+   catch(cause){setCommandError({provider,message:cause.message});return;}
   }
   const value=await onPreview(body());
   if(value)setPreview(value);
  }
- return <form onSubmit={submit} className="rw-stack" aria-busy={busy}>{busy&&<OperationProgress label={preview?"Saving assignment":"Checking assignment scope"}/>}<fieldset disabled={busy||!!preview} className="sg-form-grid"><div className="rw-stack"><Panel title="1. Asset and recipient"><div className="rw-form"><Field label="Assignment scope">
+ return <form onSubmit={submit} className="rw-stack" aria-busy={busy}>{busy&&<OperationProgress label={preview?"Saving assignment":"Checking assignment scope"}/>}<fieldset disabled={busy||!!preview} className="sg-form-grid sg-assignment-form"><div className="rw-stack"><Panel title="1. Asset and recipient"><div className="rw-form"><Field label="Assignment scope">
   <select value={draft.scope} onChange={event=>changeScope(event.target.value)}><option value="group">Asset group</option><option value="account">Specific vault account</option></select>
- </Field>{accountScope?<Field label="Vault account *"><select required value={draft.accountId?draft.accountType+':'+draft.accountId:''} onChange={event=>pickAccount(event.target.value)}><option value="">Choose a vault account</option>{['database','server','cloud','web','api'].map(type=><optgroup key={type} label={({database:'Databases',server:'Servers',cloud:'Cloud applications',web:'Web accounts',api:'API credentials'})[type]}>{accountOptions.filter(source=>source.type===type).map(source=><option key={source.id} value={type+':'+source.id}>{source.title}{source.awsRole ? ' (AWS role profile)' : ''}{source.username?' \u00b7 '+source.username:''}</option>)}</optgroup>)}</select></Field>:<Field label="Asset Group *"><select required value={draft.assetGroupId} onChange={e=>patch('assetGroupId',e.target.value)}><option value="">Choose an asset group</option>{data.groups.filter(g=>g.kind==='asset'&&g.status==='active').map(g=><option key={g.id} value={g.id}>{g.name} ({g.memberCount} assets)</option>)}</select></Field>}{savedNames&&draft.level==='view'&&<p className="text-xs text-slate-600">{savedNames.length?'Saved database: '+savedNames.join(', '):'No database name is saved for this account.'} Choose Connect to set allowed databases.</p>}<div className="sg-field-pair"><Field label="Assign to"><select value={draft.targetKind} onChange={e=>{patch('targetKind',e.target.value);patch('targetId','');if(e.target.value==='lead'&&['lead','both'].includes(draft.rules.approval))rule('approval','admin');}}><option value="user_group">User Group</option><option value="user">One User</option><option value="team">Team members</option><option value="lead">Team Lead</option></select></Field><Field label="Target *"><select required value={draft.targetId} onChange={e=>patch('targetId',e.target.value)}><option value="">Choose a target</option>{targetsList.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></Field></div>{!accountScope&&<label className="sg-check"><input type="checkbox" checked={draft.deny} onChange={e=>patch('deny',e.target.checked)}/><span>Explicit Deny<small>Blocks this asset scope, including other Smart Group and direct grants.</small></span></label>}</div></Panel><Panel title="2. Access and review"><div className="rw-form"><Field label="Access level" help={draft.level==='manage'?'Manage permits resource display-name changes. It never grants credential, destination or permission administration.':'View only is the default. Connect keeps credentials hidden.'}><select value={draft.level} disabled={draft.deny} onChange={e=>patch('level',e.target.value)}><option value="view">See only</option>{(!accountScope||supportsAccountConsole||chosenAccount?.protocol==="SSH"||chosenAccount?.awsRole)&&<option value="connect">{chosenAccount?.awsRole ? "Temporary AWS role access" : "Connect without seeing password"}</option>}{!accountScope&&<option value="manage">Manage resource metadata</option>}</select></Field><div className="sg-field-pair"><Field label="Approval"><select value={draft.rules.approval} disabled={draft.deny} onChange={e=>rule('approval',e.target.value)}><option value="none">None</option>{draft.targetKind!=='lead'&&<option value="lead">Team Lead</option>}<option value="admin">Admin</option>{draft.targetKind!=='lead'&&<option value="both">Both</option>}</select></Field><Field label="Approved access (minutes)" help="Maximum a user can request. The window starts after final approval." type="number" min={5} max={240} value={draft.rules.approvalMinutes} onChange={e=>rule('approvalMinutes',Number(e.target.value))}/></div></div></Panel><Panel title="3. Time and safety"><div className="rw-form"><div className="sg-field-pair">{[['startsAt','Start (local time)'],['endsAt','End (local time)']].map(([key,label])=><Field key={key} label={label} type="datetime-local" value={draft[key]?toLocal(draft[key]):''} onChange={e=>patch(key,e.target.value?new Date(e.target.value).toISOString():null)}/>)}</div><small>Leave both dates empty for permanent assignment. Approval grants still expire.</small><div className="sg-weekdays">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day,index)=><label key={day}><input type="checkbox" checked={draft.rules.weekdays.includes(index)} onChange={()=>rule('weekdays',draft.rules.weekdays.includes(index)?draft.rules.weekdays.filter(i=>i!==index):[...draft.rules.weekdays,index])}/>{day}</label>)}</div><div className="sg-field-pair"><Field label="Start hour (UTC)" type="number" min={0} max={23} value={draft.rules.startHourUtc} onChange={e=>rule('startHourUtc',Number(e.target.value))}/><Field label="End hour (UTC)" type="number" min={1} max={24} value={draft.rules.endHourUtc} onChange={e=>rule('endHourUtc',Number(e.target.value))}/></div><label className="sg-check"><input type="checkbox" checked readOnly disabled/><span>MFA required<small>Every PAM user and lead sign-in requires MFA.</small></span></label><label className="sg-check"><input type="checkbox" checked={draft.rules.reasonRequired} onChange={e=>rule('reasonRequired',e.target.checked)}/><span>Require a reason before using an asset</span></label><label className="sg-check"><input type="checkbox" checked={draft.rules.officeOnly} onChange={e=>rule('officeOnly',e.target.checked)}/><span>Office network only</span></label>{draft.rules.officeOnly&&<Field label="Office CIDRs *" required placeholder="192.0.2.0/24, 2001:db8::/32" value={cidrs} onChange={e=>{setCidrs(e.target.value);rule('officeCidrs',split(e.target.value));}}/>}<GeolocationPolicyField value={draft.rules.geolocation} onChange={value=>{setLocationError("");rule("geolocation",value);}}/>{locationError&&<p role="alert" className="text-sm text-rose-700">{locationError}</p>}<label className="sg-check"><input type="checkbox" checked readOnly disabled/><span>Screen recording required<small>Applies to every asset connection. Access is blocked until recording can be verified.</small></span></label></div></Panel>{draft.level!=='view'&&!draft.deny&&providers.length>0&&<Panel title="Database policies">
+ </Field>{accountScope?<Field label="Vault account *"><select required value={draft.accountId?draft.accountType+':'+draft.accountId:''} onChange={event=>pickAccount(event.target.value)}><option value="">Choose a vault account</option>{['database','server','cloud','web','api'].map(type=><optgroup key={type} label={({database:'Databases',server:'Servers',cloud:'Cloud applications',web:'Web accounts',api:'API credentials'})[type]}>{accountOptions.filter(source=>source.type===type).map(source=><option key={source.id} value={type+':'+source.id}>{source.title}{source.awsRole ? ' (AWS role profile)' : ''}{source.username?' \u00b7 '+source.username:''}</option>)}</optgroup>)}</select></Field>:<Field label="Asset Group *"><select required value={draft.assetGroupId} onChange={e=>patch('assetGroupId',e.target.value)}><option value="">Choose an asset group</option>{data.groups.filter(g=>g.kind==='asset'&&g.status==='active').map(g=><option key={g.id} value={g.id}>{g.name} ({g.memberCount} assets)</option>)}</select></Field>}{savedNames&&draft.level==='view'&&<p className="text-xs text-slate-600">{savedNames.length?'Saved database: '+savedNames.join(', '):'No database name is saved for this account.'} Choose Connect to set allowed databases.</p>}<div className="sg-field-pair"><Field label="Assign to"><select value={draft.targetKind} onChange={e=>{patch('targetKind',e.target.value);patch('targetId','');if(e.target.value==='lead'&&['lead','both'].includes(draft.rules.approval))rule('approval','admin');}}><option value="user_group">User Group</option><option value="user">One User</option><option value="team">Team members</option><option value="lead">Team Lead</option></select></Field><Field label="Target *"><select required value={draft.targetId} onChange={e=>patch('targetId',e.target.value)}><option value="">Choose a target</option>{targetsList.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></Field></div>{!accountScope&&<label className="sg-check"><input type="checkbox" checked={draft.deny} onChange={e=>patch('deny',e.target.checked)}/><span>Explicit Deny<small>Blocks this asset scope, including other Smart Group and direct grants.</small></span></label>}</div></Panel><Panel title="2. Access and review"><div className="rw-form"><Field label="Access level" help={draft.level==='manage'?'Manage permits resource display-name changes. It never grants credential, destination or permission administration.':'View only is the default. Connect keeps credentials hidden.'}><select value={draft.level} disabled={draft.deny} onChange={e=>patch('level',e.target.value)}><option value="view">See only</option>{(!accountScope||supportsAccountConsole||chosenAccount?.protocol==="SSH"||chosenAccount?.awsRole)&&<option value="connect">{chosenAccount?.awsRole ? "Temporary AWS role access" : "Connect without seeing password"}</option>}{!accountScope&&<option value="manage">Manage resource metadata</option>}</select></Field><div className="sg-field-pair"><Field label="Approval"><select value={draft.rules.approval} disabled={draft.deny} onChange={e=>rule('approval',e.target.value)}><option value="none">None</option>{draft.targetKind!=='lead'&&<option value="lead">Team Lead</option>}<option value="admin">Admin</option>{draft.targetKind!=='lead'&&<option value="both">Both</option>}</select></Field><Field label="Approved access (minutes)" help="Maximum a user can request. The window starts after final approval." type="number" min={5} max={240} value={draft.rules.approvalMinutes} onChange={e=>rule('approvalMinutes',Number(e.target.value))}/></div></div></Panel><Panel title="3. Time and safety"><div className="rw-form"><div className="sg-field-pair">{[['startsAt','Start (local time)'],['endsAt','End (local time)']].map(([key,label])=><Field key={key} label={label} type="datetime-local" value={draft[key]?toLocal(draft[key]):''} onChange={e=>patch(key,e.target.value?new Date(e.target.value).toISOString():null)}/>)}</div><small>Leave both dates empty for permanent assignment. Approval grants still expire.</small><div className="sg-weekdays">{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day,index)=><label key={day}><input type="checkbox" checked={draft.rules.weekdays.includes(index)} onChange={()=>rule('weekdays',draft.rules.weekdays.includes(index)?draft.rules.weekdays.filter(i=>i!==index):[...draft.rules.weekdays,index])}/>{day}</label>)}</div><div className="sg-field-pair"><Field label="Start hour (UTC)" type="number" min={0} max={23} value={draft.rules.startHourUtc} onChange={e=>rule('startHourUtc',Number(e.target.value))}/><Field label="End hour (UTC)" type="number" min={1} max={24} value={draft.rules.endHourUtc} onChange={e=>rule('endHourUtc',Number(e.target.value))}/></div><label className="sg-check"><input type="checkbox" checked readOnly disabled/><span>MFA required<small>Every PAM user and lead sign-in requires MFA.</small></span></label><label className="sg-check"><input type="checkbox" checked={draft.rules.reasonRequired} onChange={e=>rule('reasonRequired',e.target.checked)}/><span>Require a reason before using an asset</span></label><label className="sg-check"><input type="checkbox" checked={draft.rules.officeOnly} onChange={e=>rule('officeOnly',e.target.checked)}/><span>Office network only</span></label>{draft.rules.officeOnly&&<Field label="Office CIDRs *" required placeholder="192.0.2.0/24, 2001:db8::/32" value={cidrs} onChange={e=>{setCidrs(e.target.value);rule('officeCidrs',split(e.target.value));}}/>}<GeolocationPolicyField value={draft.rules.geolocation} locating={locating} onLocating={setLocating} validationError={locationError} onChange={value=>{setLocationError("");rule("geolocation",value);}}/><label className="sg-check"><input type="checkbox" checked readOnly disabled/><span>Screen recording required<small>Applies to every asset connection. Access is blocked until recording can be verified.</small></span></label></div></Panel>{draft.level!=='view'&&!draft.deny&&providers.length>0&&<Panel title="Database policies">
   <div className="rw-form sg-provider-policies">
    {providers.map(provider=>{
     const config=providerDrafts[provider];
@@ -124,11 +196,10 @@ export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,erro
       {provider==='mongodb'&&<Field label="MongoDB database scope"><select value={config.allDatabases?'all':'selected'} onChange={event=>updateProvider(provider,{allDatabases:event.target.value==='all'})}><option value="selected">Selected databases</option><option value="all">All account-accessible databases</option></select></Field>}
       {config.allDatabases?<small>System databases are excluded. The saved account must have access.</small>:<AllowedDatabases required oracle={provider==="oracle"} value={config.databases} savedNames={[...new Set(names||[])]} onChange={databases=>updateProvider(provider,{databases})}/>}
       <Field label={provider==='mongodb'?'Allowed collections':'Allowed tables'} value={config.targets} placeholder="* or exact names" onChange={event=>updateProvider(provider,{targets:event.target.value})}/>
-      {providerOperations[provider] === delegatedOperations ? <>
         <fieldset>
           <legend className="text-sm font-medium">Allowed commands</legend>
           <div className="sg-checkbox-grid">
-            {delegatedOperations.map(operation => <label key={operation}>
+            {providerOperations[provider].map(operation => <label key={operation}>
               <input type="checkbox" checked={config.allowed.includes(operation) && !config.denied.includes(operation)}
                 onChange={event => updateProvider(provider, {
                   allowed: event.target.checked ? [...new Set([...config.allowed, operation])] : config.allowed.filter(item => item !== operation),
@@ -137,11 +208,17 @@ export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,erro
             </label>)}
           </div>
         </fieldset>
-        <small>Unchecked commands are blocked. Writes and table changes require exact table names. UPDATE and DELETE require WHERE column = value.</small>
+        {providerOperations[provider]===delegatedOperations&&
+          <small>Writes and table changes require exact table names. UPDATE and DELETE require WHERE column = value.</small>}
+        <CommandRuleRows label="Custom command rules" help={provider==='mongodb'
+          ? 'Block a listed command for an exact collection name.'
+          : 'Block a listed command for an exact table name.'}
+          maxRows={50} maxLength={150} value={config.customCommands}
+          placeholder={provider==='mongodb'?'delete payroll':'UPDATE payroll'}
+          invalid={commandError?.provider===provider}
+          onChange={customCommands=>updateProvider(provider,{customCommands})}/>
+        {commandError?.provider===provider&&<p role="alert" className="rw-message rw-error">{commandError.message}</p>}
         <label className="sg-check"><input type="checkbox" checked={config.requireConfirmation} onChange={event => updateProvider(provider, { requireConfirmation: event.target.checked })}/> Confirm writes before execution</label>
-      </> : <div className="sg-checkbox-grid" aria-label={providerLabels[provider]+' allowed operations'}>{providerOperations[provider].map(operation=><label key={operation}>
-       <input type="checkbox" checked={config.allowed.includes(operation)} onChange={()=>updateProvider(provider,{allowed:config.allowed.includes(operation)?config.allowed.filter(value=>value!==operation):[...config.allowed,operation]})}/>{operation}
-      </label>)}</div>}
       <details className="sg-provider-summary">
        <summary>Session limits</summary>
        <div className="sg-field-pair mt-3">
@@ -156,6 +233,45 @@ export function AssignmentForm({initial,data,onPreview,onSave,onCancel,busy,erro
     </div>;
    })}
   </div>
- </Panel>}</div><div><Panel title="Least privilege first"><div className="sg-help"><ShieldCheck size={24}/><h3>Access belongs to the assignment</h3><p>{accountScope?'This grant covers only the selected vault account. Team members follow the current roster.':'Group membership defines the assets in scope. The assignment controls access.'}</p><p>Higher eligible levels apply. An explicit Deny overrides all allow paths.</p><p>SSH connections require the recording gateway. Database connections require a database policy.</p></div></Panel></div></fieldset>{error&&<p role="alert" className="rw-message rw-error">{error}</p>}{preview?<Preview value={preview} onEdit={()=>setPreview(null)} busy={busy} onSave={async()=>{if(!await onSave(body(),preview.previewToken))setPreview(null);}}/>:<div className="sg-form-actions"><button type="button" className="rw-action" disabled={busy} onClick={onCancel}>Cancel</button><button className="rw-action rw-primary" disabled={busy}><Eye size={14}/>{busy?'Calculating...':'Preview access'}</button></div>}</form>;
+ </Panel>}
+ {showServerPolicy&&<Panel title="Server command policy">
+  <div className="rw-form">
+   <fieldset>
+    <legend className="text-sm font-medium">Common SSH commands</legend>
+    <div className="sg-checkbox-grid">{serverOptions.map(({id,label})=><label key={id}>
+     <input type="checkbox" checked={serverCommands.includes(id)} onChange={event=>{
+      setPreview(null);
+      setServerCommands(previous=>event.target.checked?[...previous,id]:previous.filter(command=>command!==id));
+     }}/>{label}
+    </label>)}</div>
+   </fieldset>
+   <CommandRuleRows label="Custom commands" help="Use allow for reads or approval for a service restart."
+    maxRows={8} maxLength={160} required={!serverCommands.length} value={serverCommandText}
+    placeholder="allow ls /var/log" onChange={value=>{setPreview(null);setServerCommandText(value);}}/>
+   <details className="sg-provider-summary">
+    <summary>Supported custom commands</summary>
+    <div className="mt-2 grid gap-2 text-xs">
+     <p><strong>Linux/Unix:</strong> <code>allow ls /var/log</code>, <code>allow cat /var/log/syslog</code>, <code>allow systemctl status nginx.service</code></p>
+     <p><strong>Windows OpenSSH:</strong> <code>allow Get-ChildItem C:\Logs</code>, <code>allow Get-Service Spooler</code></p>
+     <p><strong>Require approval:</strong> <code>approval systemctl restart nginx.service</code> or <code>approval Restart-Service Spooler</code>. Approvers authorize the session before these commands become available.</p>
+     <p><strong>Denied:</strong> Commands outside the menu, including file deletion, package installation, account changes, and arbitrary scripts.</p>
+    </div>
+   </details>
+  </div>
+ </Panel>}
+ {hasOtherAssets&&<Panel title="Command controls for other assets">
+  <div className="rw-form"><p>For RDP desktops, cloud accounts, web apps, and APIs, restrict actions with permissions on the target system.</p></div>
+ </Panel>}</div>
+ <aside className="sg-assignment-preview">
+  <Panel title="Assignment summary">
+   <dl className="sg-assignment-summary">
+    <div><dt>Resource</dt><dd>{(accountScope?chosenAccount?.title:group?.name)||'Choose a resource'}</dd></div>
+    <div><dt>Recipient</dt><dd>{targetsList.find(target=>target.id===draft.targetId)?.label||'Choose a recipient'}</dd></div>
+    <div><dt>Access</dt><dd>{draft.deny?'Explicit deny':({view:'View only',connect:'Connect',manage:'Manage metadata'})[draft.level]}</dd></div>
+    <div><dt>Approval</dt><dd>{draft.deny?'None':({none:'None',admin:'Admin',lead:'Team Lead',both:'Admin and Team Lead'})[draft.rules.approval]}</dd></div>
+    <div><dt>Expires</dt><dd>{draft.endsAt?new Date(draft.endsAt).toLocaleString():'Permanent'}</dd></div>
+   </dl>
+  </Panel>
+ </aside></fieldset>{error&&<p role="alert" className="rw-message rw-error">{error}</p>}{preview?<Preview value={preview} onEdit={()=>setPreview(null)} busy={busy} onSave={async()=>{if(!await onSave(body(),preview.previewToken))setPreview(null);}}/>:<div className="sg-form-actions"><button type="button" className="rw-action" disabled={busy} onClick={onCancel}>Cancel</button><button className="rw-action rw-primary" disabled={busy||locating}><Eye size={14}/>{busy?'Calculating...':'Preview access'}</button></div>}</form>;
 }
 function toLocal(value){const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}

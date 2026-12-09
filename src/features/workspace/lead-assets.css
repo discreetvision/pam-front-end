@@ -1,22 +1,36 @@
 .lead-assets > button { justify-self: start; }
-.lead-asset-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.lead-asset-toolbar nav, .lead-assets nav[aria-label="Asset details"] { gap: 5px; padding: 4px; border: 1px solid var(--app-border); border-radius: 9px; }
-.lead-asset-toolbar nav button, .lead-assets nav[aria-label="Asset details"] button { min-height: 36px; }
-.lead-assets .lead-asset-toolbar nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lead-asset-toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 440px);
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-canvas);
+}
+.lead-asset-tabs, .lead-assets nav[aria-label="Asset details"] { gap: 5px; padding: 4px; border: 1px solid var(--app-border); border-radius: 10px; }
+.lead-asset-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--app-subtle); }
+.lead-asset-tabs .rw-action { min-height: 36px; justify-content: center; white-space: nowrap; }
+.lead-asset-tabs .rw-action[aria-pressed="true"] { border-color: #155968; color: #155968; box-shadow: 0 3px 8px #15596830; }
+.lead-asset-inventory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 14px; }
+.lead-asset-inventory-grid .lead-asset-card { gap: 14px; }
+.lead-asset-card-heading { display: grid; gap: 4px; }
+.lead-asset-card-heading h2 { font-size: 15px; }
+.lead-asset-card-heading p, .lead-asset-inventory-grid .lead-asset-card-actions > span { font-size: 12px; color: #526570; }
+.lead-asset-inventory-grid .lead-asset-card-actions { justify-content: space-between; }
+.lead-connect-button { min-height: 36px; justify-content: center; gap: 7px; white-space: nowrap; }
+.lead-connect-field-error { color: #b91c1c; font-size: 12px; }
+.lead-live-recording { display: inline-flex; align-items: center; gap: 7px; justify-self: start; padding: 4px 9px; border: 1px solid #e9a8af; border-radius: 999px; color: #9f1239; font-size: 12px; font-weight: 650; }
+.lead-live-recording > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .lead-assets .lead-asset-card {
   background: var(--app-canvas);
   border-top: 3px solid #457d83;
 }
-.lead-asset-filter-panel { border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-canvas); }
-.lead-asset-searchbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px; }
-.lead-asset-searchbar .up-search { flex: 1 1 210px; width: auto; min-width: 0; max-width: none; }
-.lead-asset-result { flex: 0 0 auto; font-size: 12px; font-variant-numeric: tabular-nums; }
-.lead-filter-count { min-width: 18px; padding: 1px 4px; border-radius: 4px; background: var(--app-subtle); font-size: 11px; text-align: center; }
-.lead-asset-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 9px; padding: 10px; border-top: 1px solid var(--app-border); }
-.lead-asset-filters[hidden] { display: none; }
-.lead-asset-filters > label { display: grid; gap: 4px; font-size: 12px; }
-.lead-asset-filters > .up-search { display: flex; align-items: center; }
-.lead-asset-filters select { min-height: 36px; padding: 5px 8px; border: 1px solid var(--app-border); border-radius: 6px; max-width: 100%; }
+.lead-asset-searchbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-width: 0; }
+.lead-asset-searchbar .up-search { width: 100%; min-width: 0; max-width: none; min-height: 40px; }
+.lead-asset-result { padding: 0 2px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lead-asset-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--app-border); border-radius: 12px; box-shadow: 0 10px 22px -17px #18181b66; overflow-wrap: anywhere; }
 .lead-asset-card header { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .lead-asset-card h2, .lead-asset-card h3 { margin: 0; font-weight: 700; }
@@ -26,12 +40,11 @@
 .lead-asset-card dt { font-weight: 600; }
 .lead-asset-card dd { margin: 0; }
 .lead-asset-icon { display: inline-grid; place-items: center; width: 37px; height: 37px; border-radius: 8px; background: var(--app-subtle); }
-.lead-asset-card-actions, .lead-asset-detail-meta, .lead-asset-detail-actions, .lead-asset-group-review { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lead-asset-card-actions, .lead-asset-detail-meta, .lead-asset-detail-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lead-asset-card-actions { margin-block-start: auto; padding-block-start: 10px; border-top: 1px solid var(--app-border); }
 .lead-asset-card-actions .rw-action:last-child { margin-inline-start: auto; }
-.lead-asset-detail-meta, .lead-asset-detail-actions, .lead-asset-group-review { padding: 0 14px 14px; font-size: 12px; }
+.lead-asset-detail-meta, .lead-asset-detail-actions { padding: 0 14px 14px; font-size: 12px; }
 .lead-asset-detail-meta > span { display: grid; flex: 1 1 145px; gap: 5px; padding: 9px 10px; border: 1px solid var(--app-border); border-radius: 8px; }
-.lead-asset-group-review { justify-content: space-between; }
 .lead-asset-paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 10px; padding: 0 14px 14px; }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .lead-asset-card { transition: box-shadow 160ms ease, transform 160ms ease; }
@@ -47,8 +60,6 @@
 @media (max-width: 850px) {
   .lead-console-layout { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 520px) {
-  .lead-asset-searchbar .up-search { flex-basis: 100%; }
-  .lead-asset-toolbar nav { width: 100%; }
-  .lead-asset-toolbar nav button { flex: 1 1 auto; justify-content: center; }
+@media (max-width: 600px) {
+  .lead-asset-toolbar { grid-template-columns: minmax(0, 1fr); padding: 10px; }
 }

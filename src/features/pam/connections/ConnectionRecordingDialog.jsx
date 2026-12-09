@@ -1,12 +1,15 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Clock3, Download, LoaderCircle, Play } from 'lucide-react';
 import { Modal } from '../users/UserImportDialogs';
-import { Field, primary, secondary } from '../users/UserUi';
+import { primary, secondary } from '../users/UserUi';
 import { downloadFile } from '../../workspace/workspaceApi';
 import { fetchConnectionRecording } from './connectionApi';
 import NativeRecordingPlayer from './NativeRecordingPlayer';
 
-export default function ConnectionRecordingDialog({ token, recording, onClose }) {
+export default function ConnectionRecordingDialog({ token, recording, onClose, role = 'admin' }) {
+  const formId = useId();
+  const reasonId = useId();
+  const reasonHelpId = useId();
   const { id, action, asset, format } = recording;
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -38,7 +41,8 @@ export default function ConnectionRecordingDialog({ token, recording, onClose })
   const total = recordingBlob?.size || transfer?.total;
   const received = recordingBlob ? indexedBytes : transfer?.received;
   const percent = total ? Math.min(100, Math.floor((received || 0) / total * 100)) : null;
-  const stage = recordingBlob ? 'Opening player' : transfer ? 'Loading recording' : 'Opening secure archive';
+  const stage = recordingBlob ? 'Opening player' : transfer ? (action === 'download' ? 'Downloading video' : 'Loading recording')
+    : action === 'download' && format === 'guac' ? 'Converting session recording to MP4' : 'Opening secure archive';
   const ready = useCallback(() => setPlayerReady(true), []);
   const fail = useCallback(message => { setError(message); setRecordingBlob(null); }, []);
   const play = action === 'play';
@@ -60,7 +64,7 @@ export default function ConnectionRecordingDialog({ token, recording, onClose })
     try {
       const video = await fetchConnectionRecording(token, id, play && format !== 'mp4' ? 'play-native' : action, reason, request.signal, progress => {
         if (!request.signal.aborted) setTransfer(progress);
-      });
+      }, role);
       if (request.signal.aborted) return;
       if (play) setRecordingBlob(video);
       else {
@@ -77,7 +81,12 @@ export default function ConnectionRecordingDialog({ token, recording, onClose })
 
   return <Modal title={title} subtitle={asset} onClose={onClose}
     className={playerReady ? 'connection-playback-dialog connection-playback-dialog--player' : 'connection-playback-dialog'}
-    footer={<button type="button" className={secondary} onClick={onClose}>{recordingBlob ? 'Close' : 'Cancel'}</button>}>
+    footer={<>
+      <button type="button" className={secondary} onClick={onClose}>{recordingBlob ? 'Close' : 'Cancel'}</button>
+      {!recordingBlob && <button type="submit" form={formId} className={primary} disabled={busy || reason.trim().length < 10}>
+        <Icon size={16} aria-hidden="true"/>{busy ? 'Preparing…' : play ? 'Open player' : 'Download MP4'}
+      </button>}
+    </>}>
     {loading && <div className="mb-4 space-y-4 rounded-2xl border border-teal-100 bg-gradient-to-br from-white to-teal-50 p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p role="status" className="flex items-center gap-2 text-sm font-medium text-slate-800">
@@ -97,14 +106,16 @@ export default function ConnectionRecordingDialog({ token, recording, onClose })
           onLoadedData={ready} onError={() => fail('PAM could not play this MP4 recording.')}/> :
         <NativeRecordingPlayer video={recordingBlob} onIndex={setIndexedBytes} onReady={ready} onError={fail}/>}
     </div> :
-      <form className="grid gap-4" onSubmit={submit} aria-busy={busy}>
-        <Field label="Reason for access">
-          <textarea className="auth-input mt-2 min-h-24 resize-y" rows={3} value={reason} onChange={event => setReason(event.target.value)}
-            minLength={10} maxLength={500} required disabled={busy} placeholder="At least 10 characters"/>
-        </Field>
-        <button className={primary + ' justify-self-end'} disabled={busy || reason.trim().length < 10}>
-          <Icon size={15} aria-hidden="true"/>{busy ? 'Please wait' : play ? 'Open player' : 'Download MP4'}
-        </button>
+      <form id={formId} className="grid gap-2" onSubmit={submit} aria-busy={busy}>
+        <label htmlFor={reasonId} className="text-sm font-semibold">{play ? 'Reason for playback' : 'Reason for download'}</label>
+        <textarea id={reasonId} aria-describedby={reasonHelpId}
+          className="auth-input !h-auto min-h-28 resize-y py-3 leading-6" rows={4} value={reason}
+          onChange={event => setReason(event.target.value)} minLength={10} maxLength={500} required disabled={busy}
+          placeholder="Example: Review the database change for incident INC-2041." />
+        <div className="flex flex-wrap justify-between gap-2 text-xs">
+          <p id={reasonHelpId}>Enter at least 10 characters. Your reason is saved in the audit log.</p>
+          <span className="ml-auto tabular-nums" aria-label={reason.length + ' of 500 characters'}>{reason.length}/500</span>
+        </div>
       </form>}
     {error && <p className="mt-3 text-sm text-rose-800" role="alert">{error}</p>}
   </Modal>;

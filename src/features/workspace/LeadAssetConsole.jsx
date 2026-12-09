@@ -1,27 +1,16 @@
-import { useState } from 'react';
-import { Globe, Play, RefreshCw, Terminal, Unplug } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { Globe, Play, Plug, RefreshCw, Terminal, Unplug } from 'lucide-react';
 import OperationProgress from '../../components/OperationProgress';
-import UserTerminal from '../user/UserTerminal';
 import SessionCountdown from '../user/SessionCountdown';
-import ShareSessionVideo from './ShareSessionVideo';
-import { Panel, Table } from './WorkspaceShell';
+import RecordedDatabaseResult from './RecordedDatabaseResult';
+import { Panel } from './WorkspaceShell';
 import { connectionLocation, sessionLocation } from './browserLocation';
 import './lead-assets.css';
 
 const defaultCommand = session => session?.provider === 'mongodb' ? '{"find":"collection","filter":{}}'
-  : session?.databaseName ? 'SELECT 1;' : 'SHOW DATABASES;';
+  : session?.provider === 'oracle' ? 'SELECT 1 FROM DUAL;' : session?.databaseName ? 'SELECT 1;' : 'SHOW DATABASES;';
 
-function QueryResult({ result }) {
-  return <div className="lead-query-result">
-    {result.columns?.length > 0
-      ? <Table columns={result.columns} rows={result.rows.map(row => row.map(value => value == null ? 'NULL' : typeof value === 'object' ? JSON.stringify(value) : String(value)))}
-        empty="No rows returned"/>
-      : <p>{result.databaseName ? 'Database selected: ' + result.databaseName : (result.affectedRows || 0) + ' rows affected'}</p>}
-    <p>{result.durationMs} ms · {result.commandsRemaining} commands remaining{result.truncated ? ' · Results truncated' : ''}</p>
-  </div>;
-}
-
-export default function LeadAssetConsole({ resource, resourceName, mode, initialSession, api, token, onRefresh }) {
+export default function LeadAssetConsole({ resource, resourceName, mode, initialSession, api, onRefresh }) {
   const accounts = resource?.accounts || [];
   const ssh = resource?.asset.protocol === 'SSH';
   const accountPolicy = account => account && (resource?.accessPolicies
@@ -29,15 +18,17 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
   const [accountId, setAccountId] = useState(initialSession?.accountId ||
     accounts.find(account => ssh || (accountPolicy(account)?.enabled && accountPolicy(account)?.modes?.includes(mode)))?.id || '');
   const [session, setSession] = useState(initialSession);
+  const [verifiedRecording, setVerifiedRecording] = useState(null);
   const [database, setDatabase] = useState(initialSession?.databaseName || '');
   const [reason, setReason] = useState('');
   const [discovery, setDiscovery] = useState(null);
   const [command, setCommand] = useState(defaultCommand(initialSession));
-  const [history, setHistory] = useState([]);
   const [result, setResult] = useState(null);
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const fieldErrorId = useId();
 
   const account = accounts.find(row => row.id === accountId);
   const policy = accountPolicy(account);
@@ -50,8 +41,12 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
   const selectedDatabase = options.includes(database) ? database : '';
   const switching = session?.provider === 'mysql' && terminal;
   const databaseOptions = [...new Set([session?.databaseName, ...options].filter(Boolean))];
-  const blocked = !!progress || !!confirmation || (session && Date.parse(session.deadline) <= Date.now());
+  const recordingActive = !!session && verifiedRecording === session.id;
+  const blocked = !!progress || !!confirmation || (session && (!recordingActive || Date.parse(session.deadline) <= Date.now()));
   const body = { assignmentId: resource?.id, accountId, mode, reason };
+  const accountError = !account ? 'Choose an account.' : !canConnect ? 'This account is unavailable for the selected connection mode.' : '';
+  const reasonError = !validReason ? 'Enter a business reason of at least 10 characters.' : '';
+  const databaseError = needsDatabase && !selectedDatabase ? 'Choose a database.' : '';
 
   async function act(label, work) {
     if (progress) return;
@@ -62,9 +57,50 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
     finally { setProgress(''); }
   }
 
+  const sessionId = session?.id;
+  useEffect(() => {
+    if (!sessionId) return;
+    let active = true;
+    async function refreshRecording() {
+      try {
+        const status = await api('/sessions/' + sessionId + '/recording-status');
+        if (active) setVerifiedRecording(status.recording === 'active' ? sessionId : null);
+      } catch (cause) {
+        if (!active) return;
+        setVerifiedRecording(null);
+        setError(cause.message);
+        if ([401, 403, 404, 410, 503].includes(cause.status)) {
+          setSession(null);
+          setResult(null);
+          setConfirmation('');
+        }
+      }
+    }
+    void refreshRecording();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshRecording();
+    }, 10000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [sessionId, api]);
+
+  function showPage(page) {
+    if (!sessionId || !recordingActive) return;
+    return act('Opening result page', async () => {
+      setResult(await api('/sessions/' + sessionId + '/query', 'POST', { page }));
+    });
+  }
+
   function start(event) {
     event.preventDefault();
-    if (!canConnect || !validReason || (needsDatabase && !selectedDatabase)) return;
+    if (progress || session) return;
+    setAttempted(true);
+    const firstInvalid = accountError ? 'account' : reasonError ? 'reason' : databaseError ? 'database' : '';
+    if (firstInvalid) {
+      setError('');
+      event.currentTarget.elements.namedItem(firstInvalid)?.focus();
+      return;
+    }
+    setAttempted(false);
     return act('Opening secure connection', async () => {
       const location = await sessionLocation(resource);
       if (ssh) {
@@ -80,20 +116,22 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
   }
 
   async function run(statement, confirmed = false) {
-    if (!session || !statement.trim()) return;
+    if (!recordingActive || !statement.trim()) return;
     await act('Running command', async () => {
       setConfirmation('');
       try {
         const response = await api('/sessions/' + session.id + '/query', 'POST', { command: statement, confirmed });
         setResult(response);
-        setHistory(entries => [...entries.slice(-19), { command: statement, result: response }]);
         if (response.databaseName) setSession(current => ({ ...current, databaseName: response.databaseName }));
       } catch (failure) {
         if (failure.status === 409 && /Confirm this command/.test(failure.message)) {
           setConfirmation(statement);
           return;
         }
-        setHistory(entries => [...entries.slice(-19), { command: statement, error: failure.message }]);
+        if (failure.code === 'SCREEN_RECORDING_UNAVAILABLE' || [401, 403, 404, 410].includes(failure.status)) {
+          setSession(null);
+          setResult(null);
+        }
         throw failure;
       } finally {
         onRefresh();
@@ -103,24 +141,29 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
 
   return <div className="lead-console-layout">
     <Panel title="Connection settings">
-      {resource && <form className="rw-form" onSubmit={start}>
-        <label>Account<select required disabled={!!progress || !!session} value={accountId} onChange={event => {
+      {resource && <form className="rw-form" onSubmit={start} noValidate>
+        <label>Account<select name="account" required aria-invalid={attempted && !!accountError}
+          aria-describedby={attempted && accountError ? fieldErrorId + '-account' : undefined}
+          disabled={!!progress || !!session} value={accountId} onChange={event => {
           setAccountId(event.target.value); setDatabase(''); setDiscovery(null);
         }}>
           <option value="">Choose an account</option>
           {accounts.map(row => <option key={row.id} value={row.id} disabled={!ssh && (!accountPolicy(row)?.enabled || !accountPolicy(row)?.modes?.includes(mode))}>{row.title} · {row.username}</option>)}
-        </select></label>
-        {!session && resource.smart?.reasonRequired && <label>Business reason<textarea required minLength={10} maxLength={1000} value={reason}
-          onChange={event => { setReason(event.target.value); setDatabase(''); setDiscovery(null); }}/></label>}
+        </select>{attempted && accountError && <span id={fieldErrorId + '-account'} className="lead-connect-field-error" role="alert">{accountError}</span>}</label>
+        {!session && resource.smart?.reasonRequired && <label>Business reason<textarea name="reason" required minLength={10} maxLength={1000} value={reason}
+          aria-invalid={attempted && !!reasonError} aria-describedby={attempted && reasonError ? fieldErrorId + '-reason' : undefined}
+          onChange={event => { setReason(event.target.value); setDiscovery(null); }}/>
+          {attempted && reasonError && <span id={fieldErrorId + '-reason'} className="lead-connect-field-error" role="alert">{reasonError}</span>}</label>}
         {!session && <p className="text-xs text-slate-600">{resource.smart?.locationRequired ? "Connecting requires your current location." : "PAM records your location in session details if you share it."}</p>}
-        {!ssh && <label>{switching ? 'Switch database' : 'Database'}<select required={!mysqlTerminal && !session}
+        {!ssh && <label>{switching ? 'Switch database' : 'Database'}<select name="database" required={!mysqlTerminal && !session}
+          aria-invalid={attempted && !!databaseError} aria-describedby={attempted && databaseError ? fieldErrorId + '-database' : undefined}
           disabled={!!blocked || (!!session && !switching)} value={session?.databaseName ?? selectedDatabase} onChange={event => {
             if (switching && event.target.value) void run('USE ' + event.target.value);
             else setDatabase(event.target.value);
           }}>
           <option value="" disabled={!!session}>{mysqlTerminal ? 'No default database' : 'Choose a database'}</option>
           {databaseOptions.map(name => <option key={name}>{name}</option>)}
-        </select></label>}
+        </select>{attempted && databaseError && <span id={fieldErrorId + '-database'} className="lead-connect-field-error" role="alert">{databaseError}</span>}</label>}
         {!session && (account?.platform.toLowerCase() === 'mysql' || policy?.allDatabases) &&
           <button type="button" className="rw-action" disabled={!!progress || !canConnect || !validReason}
             onClick={() => act('Checking available databases', async () => {
@@ -136,8 +179,8 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
           <div><dt>Command limit</dt><dd>{policy.maxCommands} per session · {policy.maxDailyCommands} per day</dd></div>
           <div><dt>Permitted operations</dt><dd>{policy.allowedOperations?.join(', ')}</dd></div>
         </dl>}
-        {!session && <button className="rw-action rw-primary" disabled={!!progress || !canConnect || !validReason || (needsDatabase && !selectedDatabase)}>
-          <Play size={14}/> Connect</button>}
+        {!session && <button type="submit" className="rw-action rw-primary lead-connect-button" disabled={!!progress}>
+          <Plug size={15} aria-hidden="true"/> Connect</button>}
       </form>}
       {!resource && <p className="rw-message">This asset is no longer in your available access paths.</p>}
     </Panel>
@@ -145,7 +188,7 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
       <SessionCountdown deadline={session.deadline}/>
       <button className="rw-action" disabled={!!progress} onClick={() => act('Disconnecting session', async () => {
         await api('/sessions/' + session.id + '/end', 'POST', {});
-        setSession(null); setHistory([]); setResult(null); setConfirmation(''); onRefresh();
+        setSession(null); setResult(null); setConfirmation(''); onRefresh();
       })}><Unplug size={15}/> Disconnect</button>
     </div>}>
       <div className="rw-form">
@@ -154,8 +197,9 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
         {error && <p className="rw-message rw-error" role="alert">{error}</p>}
         {progress && <OperationProgress label={progress}/>}
         {session && resource ? <>
-          <ShareSessionVideo key={session.id} sessionId={session.id} token={token} lead/>
-          {terminal && <UserTerminal history={history} renderOutput={value => <QueryResult result={value}/>}/>}
+          {recordingActive
+            ? <p className="lead-live-recording" role="status"><span aria-hidden="true"/>Live recording</p>
+            : <p className="text-xs" role="status">Waiting for recording confirmation</p>}
           {['postgresql', 'oracle', 'mssql'].includes(session.provider) && <p>Use the operations allowed by your assignment. UPDATE and DELETE require a WHERE column = value condition.</p>}
           <textarea aria-label="Team Lead database command" rows={6} maxLength={16000} value={command} disabled={!!blocked}
             className={terminal ? 'user-terminal__input' : undefined} onChange={event => setCommand(event.target.value)}
@@ -164,7 +208,7 @@ export default function LeadAssetConsole({ resource, resourceName, mode, initial
             }}/>
           <button className="rw-action rw-primary" disabled={!!blocked || !command.trim()} onClick={() => run(command)}>
             <Play size={14}/> Run command</button>
-          {!terminal && result && <QueryResult result={result}/>}
+          {result && <RecordedDatabaseResult result={result} busy={Boolean(blocked)} onPage={showPage} />}
           {confirmation && <div role="alertdialog" aria-label="Confirm database change" className="rw-stack">
             <p>This command changes data or structure. Execute it?</p>
             <div className="rw-inline">

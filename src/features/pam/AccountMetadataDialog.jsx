@@ -1,9 +1,9 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { adminAuthApi } from "../auth/adminAuthApi";
 import { Modal } from "./users/UserImportDialogs";
 import { Field, primary, secondary } from "./users/UserUi";
 
-export default function AccountMetadataDialog({ account, token, onClose, onSaved, children }) {
+export default function AccountMetadataDialog({ account, token, onClose, onSaved, securityLabel = "Database TLS settings", children }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -44,7 +44,7 @@ export default function AccountMetadataDialog({ account, token, onClose, onSaved
       </fieldset>
     </form>
     {children && <details className="mt-5 rounded-xl border border-slate-200 px-4 py-3">
-      <summary className="cursor-pointer text-sm font-semibold text-[#155968]">Database TLS settings</summary>
+      <summary className="cursor-pointer text-sm font-semibold text-[#155968]">{securityLabel}</summary>
       {children}
     </details>}
   </Modal>;

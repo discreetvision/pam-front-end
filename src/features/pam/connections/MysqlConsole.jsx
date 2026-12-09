@@ -27,7 +27,8 @@ export default function MysqlConsole({ accessToken, sessionId }) {
     } catch (err) {
       if (err.status === 409 && !confirmed && /Confirm this command/.test(err.message)) { setConfirm(true); return; }
       setError(err.message); setHistory(current => [...current.slice(-19), { sql: statement, error: err.message }]);
-      if (err.status !== 429) await api().catch(checkError => {
+      if (err.code === 'SCREEN_RECORDING_UNAVAILABLE') setClosed(true);
+      else if (err.status !== 429) await api().catch(checkError => {
         if ([401, 403, 404, 409, 410].includes(checkError.status)) setClosed(true);
       });
     } finally { setBusy(false); input.current?.focus(); }
@@ -52,6 +53,7 @@ export default function MysqlConsole({ accessToken, sessionId }) {
     <AdminDatabaseHeader provider="MySQL" title={data?.account.title || 'MySQL console'}
       endpoint={data ? `${data.account.username}@${data.account.host}:${data.account.port}` : undefined}
       state={closed ? 'Disconnected' : data ? 'Connected' : 'Connecting'}>
+      {data && !closed && <span className="text-xs font-semibold text-rose-700">Recording</span>}
       <button className={secondary} disabled={!data || busy || closed || retrySeconds > 0} onClick={disconnect}><Power size={14}/> Disconnect</button>
       <button className={secondary} disabled={busy || retrySeconds > 0} onClick={reconnect}><RotateCw size={14} className={reconnecting.current ? 'animate-spin' : ''}/>{reconnecting.current ? 'Reconnecting…' : retrySeconds > 0 ? `Retry in ${retrySeconds}s` : 'Reconnect'}</button>
     </AdminDatabaseHeader>

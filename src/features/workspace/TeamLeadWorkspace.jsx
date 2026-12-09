@@ -1,3 +1,4 @@
+import RequestLocation from './RequestLocation';
 import TeamLeadDashboard from './TeamLeadDashboard';
 import LeadAssets from './LeadAssets';
 import { LeadRequests } from './TeamLeadTabs';
@@ -56,8 +57,9 @@ export default function TeamLeadWorkspace({token,profile,onLogout}){
  {data?.team?.id===teamId&&<>
  {tab==='Requests & Approvals'&&requestView==='team'&&<LeadRequests {...{data,person,asset}} {...filters} renderRows={requestRows}/>}
  </>}
- {modal&&<div className="rw-modal-backdrop" onKeyDown={e=>{if(e.key==='Escape'&&!busy)setModal(null);}}><section className="rw-modal" role="dialog" aria-modal="true" aria-labelledby="lead-dialog-title"><div className="rw-panel-head"><h2 id="lead-dialog-title">{modal.decision==='lead_approved'?'Approve first-level request':'Reject request'}</h2><button className="rw-action" disabled={busy} onClick={()=>setModal(null)}>Close</button></div><form className="rw-form" onSubmit={e=>{e.preventDefault();act('/requests/'+modal.request.id+'/review','POST',{decision:modal.decision,note:text});}}>
+ {modal&&<div className="rw-modal-backdrop" onKeyDown={e=>{if(e.key==='Escape'&&!busy)setModal(null);}}><section className="rw-modal rw-review-modal" role="dialog" aria-modal="true" aria-labelledby="lead-dialog-title"><div className="rw-panel-head"><h2 id="lead-dialog-title">{modal.decision==='lead_approved'?'Approve first-level request':'Reject request'}</h2><button className="rw-action" disabled={busy} onClick={()=>setModal(null)}>Close</button></div><form className="rw-form" onSubmit={e=>{e.preventDefault();act('/requests/'+modal.request.id+'/review','POST',{decision:modal.decision,note:text.trim()});}}>
  <p className="text-xs leading-6">{person(modal.request.userId)} requested {asset(modal.request.assetId)} for {modal.request.durationHours} hours.<br/>{modal.request.reason}</p>
- <label>Review note<textarea autoFocus maxLength={1000} value={text} onChange={e=>setText(e.target.value)}/></label>{error&&<p role="alert" className="text-xs">{error}</p>}<button className="rw-action rw-primary" disabled={busy}>{busy?'Saving...':'Confirm review'}</button></form></section></div>}
+ <RequestLocation location={modal.request.browserLocation}/>
+ <label>Reason<textarea autoFocus rows={5} required minLength={3} maxLength={1000} value={text} onChange={e=>setText(e.target.value)}/></label>{error&&<p role="alert" className="text-xs">{error}</p>}<button className="rw-action rw-primary" disabled={busy||text.trim().length<3}>{busy?'Saving...':modal.decision==='lead_approved'?'Approve request':'Reject request'}</button></form></section></div>}
  </WorkspaceShell>;
 }

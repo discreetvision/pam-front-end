@@ -7,6 +7,19 @@
 .admin-db-console .admin-db-editor { overflow: hidden; border: 1px solid var(--app-border); border-radius: 10px; }
 .admin-db-console .admin-db-editor-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--app-border); }
 .admin-db-console .admin-db-alert { border: 1px solid; border-radius: 10px; padding: 10px 14px; overflow-wrap: anywhere; }
+.recording-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.recording-indicator > span { width: 8px; height: 8px; border-radius: 50%; }
+.recording-indicator[data-live="true"] > span { background-color: #b91c1c; }
 
 .admin-db-console :is(.admin-db-command-preview, .admin-db-editor-footer, .admin-db-results, .admin-db-alert) {
   background-color: var(--app-canvas);

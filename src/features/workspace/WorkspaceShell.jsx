@@ -2,7 +2,6 @@ import { ChevronRight, RefreshCw, ShieldCheck } from 'lucide-react';
 import SolutionFooter from "../../components/SolutionFooter";
 import ProductBrand from '../../components/ProductBrand';
 import AccountMenu from '../../components/AccountMenu';
-import WorkspaceCompany from '../../components/WorkspaceCompany';
 import './workspace.css';
 
 export function Empty({ icon: Icon = ShieldCheck, title, description, action }) {
@@ -64,14 +63,14 @@ export default function WorkspaceShell({ role, name, email, companyName, tabs, t
           : <button type="button" key={label} aria-current={tab === label ? 'page' : undefined} onClick={() => setTab(label)}>{content}</button>;
       })}</nav>
       {sidebarContent}
-      <WorkspaceCompany name={companyName} className="hidden md:block" />
+      <div className="rw-sidebar-branding"><SolutionFooter sidebar /></div>
     </aside>
     <div className="rw-body">
       <header className="rw-topbar">
         <div className="rw-breadcrumb">Workspace <ChevronRight size={13}/><strong>{tab}</strong></div>
         {headerSearch}
-        <div className="rw-topbar-actions">
-          <AccountMenu name={name} email={email} role={role} onSignOut={onLogout} actions={accountActions}
+        <div className="rw-topbar-actions min-w-0">
+          <AccountMenu name={name} email={email} role={role} companyName={companyName} onSignOut={onLogout} actions={accountActions}
             onProfile={profileTab ? () => setTab(profileTab.label) : undefined} />
         </div>
       </header>
@@ -85,8 +84,7 @@ export default function WorkspaceShell({ role, name, email, companyName, tabs, t
         {busy && <p role="status" className="rw-loading">Updating workspace...</p>}
         {children}
       </main>
-      <WorkspaceCompany name={companyName} className="md:hidden" />
-      <SolutionFooter />
+      <div className="rw-mobile-branding"><SolutionFooter sidebar /></div>
     </div>
   </div>;
 }

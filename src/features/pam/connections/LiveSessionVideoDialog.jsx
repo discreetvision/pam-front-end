@@ -4,7 +4,7 @@ import { Modal } from '../users/UserImportDialogs';
 import { Field, primary, secondary } from '../users/UserUi';
 import { watchConnectionSession } from './connectionApi';
 
-export default function LiveSessionVideoDialog({ token, session, onClose }) {
+export default function LiveSessionVideoDialog({ token, session, onClose, role }) {
   const [reason, setReason] = useState('');
   const [watching, setWatching] = useState(false);
   const [frame, setFrame] = useState('');
@@ -20,7 +20,7 @@ export default function LiveSessionVideoDialog({ token, session, onClose }) {
     setWatching(true);
     setError('');
     try {
-      const stream = await watchConnectionSession(token, session.id, reason, request.signal);
+      const stream = await watchConnectionSession(token, session.id, reason, request.signal, role);
       let buffer = '';
       for await (const piece of stream.pipeThrough(new TextDecoderStream())) {
         buffer += piece;
@@ -46,8 +46,8 @@ export default function LiveSessionVideoDialog({ token, session, onClose }) {
   return <Modal title="Live session" subtitle={session.asset} onClose={onClose}
     footer={<button type="button" className={secondary} onClick={onClose}>Close</button>}>
     {watching ? <div className="connection-recording-player grid place-items-center text-white" aria-live="off">
-      {frame ? <img className="h-full w-full object-contain" src={'data:image/jpeg;base64,' + frame} alt="Live shared PAM console"/> :
-        <p role="status">Waiting for the user to share the PAM tab…</p>}
+      {frame ? <img className="h-full w-full object-contain" src={'data:image/jpeg;base64,' + frame} alt="Live PAM console"/> :
+        <p role="status">Waiting for a live recording frame…</p>}
     </div> : <form className="space-y-4" onSubmit={watch}>
       <Field label="Reason for viewing">
         <textarea className="auth-input" value={reason} onChange={event => setReason(event.target.value)}

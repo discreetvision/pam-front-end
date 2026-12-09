@@ -1,7 +1,8 @@
 import { protocolLabel } from '../../../utils/protocolLabels';
 import { formatSessionLocation } from "../../workspace/browserLocation";
+import { recordingStatusLabel } from '../../workspace/recordingStatus.mjs';
 import { useId, useState } from 'react';
-import { Cable, ChevronRight, Download, KeyRound, Monitor, MonitorPlay, Pencil, Play, Search, Trash2, Users } from 'lucide-react';
+import { ArrowUpRight, Cable, ChevronRight, Download, KeyRound, Monitor, MonitorPlay, Pencil, Play, Search, Trash2, Users } from 'lucide-react';
 import { navigateBrowser } from '../useBrowserRoute';
 import { primary, secondary, Status } from '../users/UserUi';
 
@@ -13,8 +14,16 @@ export function AssetsPanel({ data, loading, busy, protocol, setProtocol, query,
   return <section className="connection-assets-panel">
     <div className="connection-protocol-grid">{['SSH', 'RDP', 'SQL', 'Web'].map(name => <button key={name} data-protocol={name} aria-pressed={protocol === name} onClick={() => { setProtocol(protocol === name ? 'All' : name); setPage(1); }}><span>{protocolLabel(name)}</span><strong>{loading && !Object.keys(data.counts).length ? '—' : data.counts[name] || 0}</strong><small>registered assets</small></button>)}</div>
     <form className="connection-toolbar mt-4" onSubmit={e => { e.preventDefault(); onSearch(); }}><button type="button" className={secondary} onClick={onReset}>All protocols</button><label className="flex flex-1 items-center gap-2"><Search size={16}/><input className="auth-input" aria-label="Search assets" placeholder="Search assets or destinations" value={query} maxLength={120} onChange={e => setQuery(e.target.value)}/></label><button className={primary}>Search</button></form>
-    <div className="connection-asset-grid">{data.assets.map(asset => <article className="connection-asset-tile" key={asset.id} data-protocol={asset.protocol}><div className="flex items-center justify-between"><span className="connection-tile-icon"><Monitor size={18}/></span><Status tone={asset.status === 'enabled' ? 'green' : 'neutral'}>{asset.status}</Status></div><h2>{asset.name}</h2><p className="font-mono">{asset.host}:{asset.port}</p><div className="connection-tile-meta"><span>{protocolLabel(asset.protocol)}</span><span>{asset.environment}</span></div><div className="connection-assignment-count"><KeyRound size={13}/>{asset.assignments.filter(l => l.kind === 'account').length} accounts <Users size={13}/>{asset.assignments.filter(l => l.kind === 'user').length} users</div><div className="connection-tile-actions">{asset.protocol === 'Web' ? <span className="text-xs text-slate-600">Web access requires screen recording</span> : ['SSH', 'RDP'].includes(asset.protocol) ? <button className={primary} disabled={busy || asset.status !== 'enabled'} onClick={() => onConnect(asset)}><Play size={12}/> Connect</button> : <button className={primary} onClick={() => navigateBrowser('/connections')}>Vault connections</button>}{['SSH','RDP'].includes(asset.protocol) && <button className={secondary} disabled={busy} onClick={() => onGatewayAccounts(asset)}>Gateway accounts</button>}<button className={secondary} disabled={busy} aria-label={'Edit '+asset.name} onClick={() => onEdit(asset)}><Pencil size={13}/> Edit</button><button className={secondary} disabled={busy} aria-label={'Delete '+asset.name} onClick={() => onRemove(asset)}><Trash2 size={13}/> Delete</button></div></article>)}</div>
-    {!data.assets.length && <Empty>{loading ? 'Loading assets…' : 'No matching assets. Add an asset or update your search.'}</Empty>}
+    <div className="connection-asset-grid">{data.assets.map(asset => <article className="connection-asset-tile" key={asset.id} data-protocol={asset.protocol}><div className="flex items-center justify-between"><span className="connection-tile-icon"><Monitor size={18}/></span><Status tone={asset.status === 'enabled' ? 'green' : 'neutral'}>{asset.status}</Status></div><h2>{asset.name}</h2><p className="font-mono">{asset.host}:{asset.port}</p><div className="connection-tile-meta"><span>{protocolLabel(asset.protocol)}</span><span>{asset.environment}</span></div><div className="connection-assignment-count"><KeyRound size={13}/>{asset.assignments.filter(l => l.kind === 'account').length} accounts <Users size={13}/>{asset.assignments.filter(l => l.kind === 'user').length} users</div><div className="connection-tile-actions">{onConnect && ['SSH', 'RDP'].includes(asset.protocol) &&
+      <button type="button" className={primary + ' connection-connect-button'} aria-label={'Connect to ' + asset.name}
+        disabled={busy || asset.status !== 'enabled'} onClick={() => onConnect(asset)}><ArrowUpRight size={15}/> Connect</button>}
+      {onGatewayAccounts && ['SSH', 'RDP'].includes(asset.protocol) && <button className={secondary} disabled={busy}
+        onClick={() => onGatewayAccounts(asset)}>Gateway accounts</button>}
+      {onEdit && <button className={secondary} disabled={busy} aria-label={'Edit ' + asset.name}
+        onClick={() => onEdit(asset)}><Pencil size={13}/> Edit</button>}
+      {onRemove && <button className={secondary} disabled={busy} aria-label={'Delete ' + asset.name}
+        onClick={() => onRemove(asset)}><Trash2 size={13}/> Delete</button>}</div></article>)}</div>
+    {!data.assets.length && <Empty>{loading ? 'Loading assets…' : 'No matching assets. Adjust your search or filters.'}</Empty>}
     <div className="connection-panel-pagination"><span>{data.total} matching assets · Page {page}</span><div><button className={secondary} disabled={loading || page <= 1} onClick={() => setPage(page - 1)}>Previous</button><button className={secondary} disabled={loading || page * 25 >= data.total} onClick={() => setPage(page + 1)}>Next</button></div></div>
   </section>;
 }
@@ -83,6 +92,7 @@ export function SessionDetails({ session, groups, busy, onEnd }) {
     Duration: sessionDuration(session, Date.now()), Status: sessionStatus(session),
     'Source IP': session.ipAddress, 'Session location': formatSessionLocation(session.browserLocation), 
     'End reason': session.endReason?.replaceAll('_', ' '),
+    'Session video': recordingStatusLabel(session.recordingArchive),
     'Archived at': session.recordingArchive && sessionDate(session.recordingArchive.archivedAt),
     'Retained until': session.recordingArchive && sessionDate(session.recordingArchive.retainUntil),
     'Session ID': session.id,
@@ -197,11 +207,11 @@ export function SessionsPanel({ sessions, groups, loading, busy, onDetails, onRe
                   onClick={() => onRecording({ id: session.id, action, format: session.recordingArchive.format, asset: session.accountTitle || session.assetName })}>
                   <Icon size={14} aria-hidden="true"/>{label}
                 </button>)}
-            </div> : ['pam_user', 'remote'].includes(session.kind) && live(session, now) ?
+            </div> : (session.kind === 'remote' || session.kind === 'pam_user' && session.recordingLive) && live(session, now) ?
               <button type="button" className="connection-session-button" data-action="play" disabled={busy}
                 onClick={() => onRecording({ id: session.id, action: session.kind === 'remote' ? 'watch-remote' : 'watch', asset: session.accountTitle || session.assetName })}>
                 <MonitorPlay size={15} aria-hidden="true"/> Watch live
-              </button> : session.recordingArchive ? 'Archived' : '—',
+              </button> : recordingStatusLabel(session.recordingArchive),
             <button type="button" className="connection-session-detail" disabled={busy} onClick={() => onDetails(session)}>
               Details <ChevronRight size={14} aria-hidden="true"/>
             </button>,

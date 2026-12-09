@@ -1,3 +1,4 @@
+import { getCurrentLocation } from '../workspace/browserLocation';
 import RecentCommandActivity from '../workspace/RecentCommandActivity';
 import useModalFocus from '../workspace/useModalFocus';
 import {Terminal,Globe,X} from 'lucide-react';
@@ -110,14 +111,14 @@ export default function UserWorkspace({ token, data, sessions, busy: connectionB
       {route.tab === 'My Requests' && (route.newRequest
         ? <UserRequestForm workspace={workspace} resources={data?.resources} saving={saving} onSubmit={async (body, approval) => {
           const endpoint=approval?'/api/v1/user/smart-groups/requests':'/api/v1/user/requests';
-          if (await act(() => workspaceApi(endpoint, token, 'POST', body))) {
+          if (await act(async () => workspaceApi(endpoint, token, 'POST', { ...body, location: await getCurrentLocation() }))) {
             navigateUser(userPaths['My Requests']);
             onRefresh();
           }
         }}/>
         : <UserRequests {...{ requests, route, filters, assetName, saving }} loading={!workspace} onCancel={id => act(() => workspaceApi('/api/v1/user/'+(requests.find(r=>r.id===id)?.smart?'smart-groups/':'')+'requests/' + id + '/cancel', token, 'POST', {}))}/>)}
       {route.tab === 'My Sessions' && !route.sessionId && <SessionEvidence token={token} role="user" mode={sessionView} selectable revision={revision} onViewChange={setSessionView}/>}
-      {route.tab === 'My Sessions' && (route.sessionId || sessionView === 'sessions') && <UserSessions {...{ sessions, route, filters, assetName }} loading={!data}/>}
+      {route.tab === 'My Sessions' && (route.sessionId || sessionView === 'sessions') && <UserSessions {...{ token, sessions, route, filters, assetName }} loading={!data}/> }
       {route.tab === 'Profile' && <UserProfile {...{ data, workspace, saving }} onPreferences={preferences => act(() => workspaceApi('/api/v1/user/preferences', token, 'PUT', preferences))} onPassword={async body => { if (await act(() => workspaceApi('/api/v1/user/profile/password', token, 'POST', body))) onPasswordChanged(); }}/ >}
     </>}
   </WorkspaceShell>;

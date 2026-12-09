@@ -7,6 +7,9 @@ import { active, date, workspaceApi } from './workspaceApi';
 import useModalFocus from './useModalFocus';
 import ReportWorkspace from './ReportWorkspace';
 import AuditWorkspace from './AuditWorkspace';
+import LiveSessionVideoDialog from '../pam/connections/LiveSessionVideoDialog';
+import ConnectionRecordingDialog from '../pam/connections/ConnectionRecordingDialog';
+import { recordingStatusLabel } from './recordingStatus.mjs';
 import './session-evidence.css';
 
 const modes = { sessions: 'Sessions', commands: 'Command timeline', audit: 'Audit log', report: 'Reports', platform: 'Session usage' };
@@ -55,7 +58,7 @@ function sessionDuration(row) {
 }
 
 function recordingStatus(row) {
-  if (row.recordingArchived) return 'Archived';
+  if (row.recordingArchive) return recordingStatusLabel(row.recordingArchive);
   return (row.commandSummary?.audited ?? row.commandCount) > 0 ? 'Command audit only' : 'No screen capture';
 }
 
@@ -120,6 +123,8 @@ export default function SessionEvidence({ token, role, mode, revision, selectabl
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [sessionDetail, setSessionDetail] = useState(null);
+  const [watchedSession, setWatchedSession] = useState(null);
+  const [recording, setRecording] = useState(null);
   const [terminateReason, setTerminateReason] = useState('');
   const [terminateOpen, setTerminateOpen] = useState(false);
   const [sessionAction, setSessionAction] = useState('terminate');
@@ -326,8 +331,20 @@ export default function SessionEvidence({ token, role, mode, revision, selectabl
         <dd>{label === 'Session ID' ? <TechnicalValue value={value} copy/> : value}</dd></div>)}</dl>
       {!terminateOpen && <div className="se-toolbar">
         <button type="button" className="rw-action" onClick={() => openTimeline(sessionDetail, 'sessions')}>View commands</button>
+        {sessionDetail.recordingArchive?.canDownload && <button type="button" className="rw-action" onClick={() => {
+          setRecording({ id: sessionDetail.id, action: 'download', format: sessionDetail.recordingArchive.format, asset: sessionDetail.asset });
+          closeDetails();
+        }}>Download video</button>}
+        {role === 'admin' && sessionDetail.recordingArchive?.canPlay && <button type="button" className="rw-action" onClick={() => {
+          setRecording({ id: sessionDetail.id, action: 'play', format: sessionDetail.recordingArchive.format, asset: sessionDetail.asset });
+          closeDetails();
+        }}>Play recording</button>}
         {['admin', 'team-lead'].includes(role) && active(sessionDetail) &&
           <>
+            {sessionDetail.recordingLive && !sessionDetail.pausedAt && <button type="button" className="rw-action" onClick={() => {
+              setWatchedSession(sessionDetail);
+              closeDetails();
+            }}><Monitor size={15} aria-hidden="true"/> Watch live</button>}
             <button type="button" className="rw-action" onClick={() => {
               setSessionAction(sessionDetail.pausedAt ? 'resume' : 'pause');
               setTerminateOpen(true);
@@ -353,5 +370,8 @@ export default function SessionEvidence({ token, role, mode, revision, selectabl
       </form>}
     </section>
   </div>}
+  {recording && <ConnectionRecordingDialog token={token} role={role} recording={recording} onClose={() => setRecording(null)} />}
+  {watchedSession && <LiveSessionVideoDialog token={token} role={role} session={watchedSession}
+    onClose={() => setWatchedSession(null)}/>}
   </div>;
 }

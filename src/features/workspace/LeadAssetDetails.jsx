@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { Plug } from 'lucide-react';
 import DashboardRows from '../../components/DashboardRows';
+import RecordingDownloadAction from './RecordingDownloadAction';
 import SmartResourceActions from '../pam/smart-groups/SmartResourceActions';
 import { Badge, Panel, Table } from './WorkspaceShell';
 import { active, date } from './workspaceApi';
@@ -17,7 +19,7 @@ function PagedTable({ label, rows, columns, render, empty }) {
 }
 
 export default function LeadAssetDetails({
-  asset, detail, inventory, personal, token, busy, onConnect, onResume, onRefresh, onRequest, onAction, onOpenRequests,
+  asset, detail, inventory, personal, token, busy, canConnect, onConnect, onResume, onRefresh, onRequest, onAction, onOpenRequests,
 }) {
   const [section, setSection] = useState('access');
   if (!detail) return <p className="rw-loading" role="status">Loading asset details…</p>;
@@ -54,6 +56,7 @@ export default function LeadAssetDetails({
       <DashboardRows rows={detail.paths} label="Access paths" hideSinglePage>{paths => <div className="lead-asset-paths">
         {paths.map(path => {
           const assigned = personalPaths.find(row => row.smart.assignmentId === path.id);
+          const group = inventory.groups.find(item => item.id === path.groupId);
           const rules = path.rules;
           return <article className="lead-asset-card" key={path.id}>
             <header><h3>{path.groupName}</h3><Badge value={path.personal ? 'My access' : path.status}/></header>
@@ -68,11 +71,16 @@ export default function LeadAssetDetails({
               {rules.locationRequired && <div><dt>Location</dt><dd>Current location required</dd></div>}
               <div><dt>Valid from</dt><dd>{path.startsAt ? date(path.startsAt) : 'Immediately'}</dd></div>
               <div><dt>Valid till</dt><dd>{validUntil(path.endsAt)}</dd></div>
+              {group?.reviewDueAt && <div><dt>Review due</dt><dd>{date(group.reviewDueAt)}</dd></div>}
             </dl>
-            {assigned && <div className="lead-asset-card-actions">
-              <SmartResourceActions lead resource={assigned} token={token} onRefresh={onRefresh}/>
-              {!assigned.awsRole && <button className="rw-action rw-primary" disabled={!assigned.supported || (assigned.asset.protocol === 'SSH' ? !assigned.smart?.eligible : !assigned.accessPolicy?.enabled)}
-                onClick={() => onConnect(assigned)}>Connect</button>}
+            {(assigned || group) && <div className="lead-asset-card-actions">
+              {group && <>
+                <button className="rw-action" onClick={() => onRequest({ title: 'Keep group access', kind: 'asset_help', group, intent: 'keep' })}>Keep group access</button>
+                <button className="rw-action" onClick={() => onRequest({ title: 'Request group removal', kind: 'asset_help', group, intent: 'remove' })}>Request removal</button>
+              </>}
+              {assigned && <SmartResourceActions lead resource={assigned} token={token} onRefresh={onRefresh}/>}
+              {assigned && !assigned.awsRole && <button type="button" className="rw-action rw-primary lead-connect-button" disabled={!canConnect(assigned)}
+                onClick={() => onConnect(assigned)}><Plug size={15} aria-hidden="true"/>Connect</button>}
             </div>}
           </article>;
         })}
@@ -93,17 +101,21 @@ export default function LeadAssetDetails({
     </Panel>}
     {section === 'sessions' && <>
       <Panel title="Recent member sessions">
-        <PagedTable label="Member sessions" rows={detail.sessions} columns={['Member', 'Started', 'Duration', 'Status']} render={row => [
+        <PagedTable label="Member sessions" rows={detail.sessions} columns={['Member', 'Started', 'Duration', 'Status', 'Video']} render={row => [
           row.member, date(row.startedAt), duration(row.durationSeconds), <Badge value={row.status}/>,
+          <RecordingDownloadAction session={row} role="team-lead" token={token} asset={detail.name} />,
         ]} empty="No recorded member sessions"/>
       </Panel>
       {personalPaths.length > 0 && <Panel title="My sessions">
         <PagedTable label="My sessions" rows={ownSessions} columns={['Database', 'Interface', 'Started', 'Session location', 'Status', 'Actions']} render={row => [
           row.databaseName || '—', row.mode, date(row.createdAt), formatSessionLocation(row.browserLocation), <Badge value={active(row) ? 'active' : row.status === 'active' ? 'expired' : row.status}/>,
-          row.resumable && active(row) ? <div className="rw-inline">
+          <div className="rw-inline">
+            {row.resumable && active(row) && <>
             <button className="rw-action" disabled={busy} onClick={() => onResume(personalPaths.find(path => path.id === row.assignmentId), row)}>Resume</button>
             <button className="rw-action" disabled={busy} onClick={() => onAction({ title: 'Disconnect session', action: 'disconnect', id: row.id })}>Disconnect</button>
-          </div> : '—',
+            </>}
+            <RecordingDownloadAction session={row} role="team-lead" token={token} asset={detail.name} />
+          </div>,
         ]} empty="No personal sessions for this asset"/>
       </Panel>}
     </>}

@@ -8,7 +8,7 @@
   --product-tint: var(--app-subtle);
   --product-surface: var(--app-canvas);
   --product-shadow-tab: 0 2px 4px rgb(24 24 27 / 5%), 0 1px 2px rgb(24 24 27 / 4%);
-  --product-shadow-selected: 0 5px 10px -4px rgb(24 24 27 / 24%);
+  --product-shadow-selected: 0 2px 3px rgb(24 24 27 / 8%), 0 7px 12px -8px rgb(143 36 22 / 42%);
   --product-shadow-action: 0 5px 12px -6px rgb(24 24 27 / 46%);
   --product-pine-dark: var(--app-ink);
   --product-line: var(--app-border);
@@ -266,7 +266,8 @@
   }
   #root :is(.pam-workspace, .rw-shell, .auth-page) h1 {
     font-weight: 800 !important;
-    line-height: 1.2 !important;
+    letter-spacing: -.045em !important;
+    line-height: 1.15 !important;
   }
   #root :is(.pam-workspace, .rw-shell) :is(h2, h3) {
     font-weight: 700 !important;
@@ -376,27 +377,18 @@
 @layer ivoryOverrides {
   #root .auth-page.auth-stage {
     background-color: var(--app-canvas) !important;
-    background-image:
-      radial-gradient(ellipse at 77% 41%, rgb(21 89 104 / 17%), transparent 44%),
-      radial-gradient(ellipse at 8% 90%, rgb(21 89 104 / 7%), transparent 48%),
-      radial-gradient(rgb(21 89 104 / 13%) 0.8px, transparent 0.8px) !important;
-    background-size: auto, auto, 24px 24px;
-  }
-
-  #root .auth-stage .auth-grid,
-  #root .auth-stage .auth-grid > section {
-    background-color: transparent !important;
+    background-image: none;
   }
 
   #root .auth-stage .auth-sign-in-card {
-    background-color: #fffffa !important;
-    border-color: rgb(21 89 104 / 21%) !important;
+    background-color: var(--product-surface) !important;
+    border-color: var(--product-line) !important;
     border-radius: 24px;
     box-shadow: 0 32px 64px -24px rgb(12 52 61 / 45%), 0 5px 15px rgb(12 52 61 / 9%);
   }
 
   #root .auth-stage :is(.auth-input, button, a):focus-visible {
-    outline: 2px solid #155968;
+    outline: 2px solid var(--app-ink);
     outline-offset: 3px;
   }
 }
@@ -437,7 +429,7 @@
   }
   #root :is(.pam-topbar, .rw-topbar) > div { border-color: var(--product-line) !important; }
   #root :is(.pam-sidebar, .rw-sidebar) {
-    background: linear-gradient(165deg, var(--product-surface), #f2f7ed) !important;
+    background-color: var(--product-surface) !important;
     border-color: var(--product-line) !important;
   }
   #root :is(.pam-sidebar, .rw-sidebar) :is(nav, .rw-role) { background: transparent !important; }
@@ -447,22 +439,33 @@
     letter-spacing: 0 !important;
     text-transform: none;
   }
-  #root .pam-primary-link { font-size: 11px !important; }
+  #root .pam-topbar .pam-primary-nav .pam-primary-link {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: .045em !important;
+    text-transform: uppercase;
+    border: 1px solid transparent !important;
+    border-radius: 5px !important;
+    box-shadow: none !important;
+  }
+  #root .pam-topbar .pam-primary-nav .pam-primary-link:not([aria-current="page"]):hover {
+    border-color: var(--product-line) !important;
+  }
+  #root .pam-topbar .pam-primary-nav .pam-primary-link[aria-current="page"] {
+    border-color: var(--app-ink) !important;
+    box-shadow: var(--product-shadow-selected) !important;
+  }
+  @media (min-width: 768px) and (max-width: 1260px) {
+    #root .pam-topbar .pam-primary-nav .pam-primary-link { letter-spacing: .025em !important; }
+  }
   #root :is(.pam-sidebar .platform-nav-link, .platform-nav-mobile .platform-nav-link, .rw-sidebar nav :is(a, button),
-    .pam-sidebar nav button, .connection-nav a, .pam-primary-link):not([aria-current="page"]):hover:not(:disabled) {
+    .pam-sidebar nav button, .connection-nav a):not([aria-current="page"]):hover:not(:disabled) {
     background: var(--product-hover) !important;
     border-color: var(--product-line) !important;
   }
   #root :is(.pam-sidebar, .rw-sidebar) nav :is(a, button)[aria-current="page"],
   #root .platform-nav-mobile .platform-nav-link[aria-current="page"] {
-    background: #e3efe8 !important;
-    color: var(--product-pine-dark) !important;
-    border-color: #bdcfc5 !important;
-    box-shadow: inset 3px 0 var(--nav-tone, var(--product-pine)), var(--product-shadow-tab) !important;
-  }
-  #root :is(.pam-sidebar, .rw-sidebar) nav :is(a, button)[aria-current="page"] :is(svg, span),
-  #root .platform-nav-mobile .platform-nav-link[aria-current="page"] :is(svg, span) {
-    color: var(--product-pine-dark) !important;
+    box-shadow: inset 3px 0 var(--app-ink), var(--product-shadow-tab) !important;
   }
   #root :is(.workspace-brand-mark, .rw-brand > span, .workspace-page-icon, .workspace-identity-mark) {
     background: var(--product-tint) !important;
@@ -471,38 +474,40 @@
   }
   #root :is(.workspace-brand-mark, .rw-brand > span, .workspace-page-icon) svg { color: var(--product-pine) !important; }
   #root :is(.pam-workspace, .rw-shell) :is(.rw-panel-head, .se-drawer > header) {
-    background: linear-gradient(105deg, #f3f7ee, var(--product-surface) 75%) !important;
+    background-color: var(--product-surface) !important;
     border-color: var(--product-line) !important;
   }
   #root :is(.pam-workspace, .rw-shell) :is(.report-tabs, .connection-session-tabs, .se-switch, .platform-dashboard-views) {
     border-color: var(--product-line) !important;
   }
-  #root :is(.pam-workspace, .rw-shell) :is(.report-tabs, .connection-session-tabs, .se-switch, .platform-dashboard-views) button {
-    text-transform: none;
-    letter-spacing: 0 !important;
-    font-size: 12px !important;
-    border-radius: 8px !important;
+  #root :is(.pam-workspace, .rw-shell) :is([role="tab"], .se-switch button, .platform-dashboard-views button,
+    .db-console-tab, .po-switch button, .sg-embedded-tabs button) {
+    font-weight: 700 !important;
+    letter-spacing: .045em !important;
+    text-transform: uppercase;
+    font-size: 11px !important;
+    border: 1px solid var(--product-line) !important;
+    border-radius: 5px !important;
+    background: var(--product-surface) !important;
+    color: var(--app-ink) !important;
   }
-  #root :is(.pam-workspace, .rw-shell) :is(.pam-primary-link[aria-current="page"], .report-tabs button[aria-selected="true"],
-    .connection-session-tabs button[aria-selected="true"], .se-switch button[aria-pressed="true"],
+  #root :is(.pam-workspace, .rw-shell) :is([role="tab"], .se-switch button, .platform-dashboard-views button,
+    .db-console-tab, .po-switch button, .sg-embedded-tabs button):hover:not(:disabled) {
+    border-color: var(--app-ink) !important;
+  }
+  #root :is(.pam-workspace, .rw-shell) :is([role="tab"][aria-selected="true"], .se-switch button[aria-pressed="true"],
     .platform-dashboard-views button[aria-pressed="true"], .users-tab[aria-selected="true"],
-    .db-console-tab.is-active, .po-switch button[aria-pressed="true"], .sg-embedded-tabs button[aria-pressed="true"],
-    .rw-primary, .connection-session-button[data-action="play"]) {
-    background: var(--product-pine) !important;
-    color: #ffffff !important;
-    border-color: var(--product-pine) !important;
+    .db-console-tab.is-active, .po-switch button[aria-pressed="true"], .sg-embedded-tabs button[aria-pressed="true"]) {
+    background: var(--app-canvas) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-ink) !important;
     box-shadow: var(--product-shadow-selected) !important;
   }
-  #root :is(.pam-workspace, .rw-shell) :is(.pam-primary-link[aria-current="page"], .report-tabs button[aria-selected="true"],
-    .connection-session-tabs button[aria-selected="true"], .se-switch button[aria-pressed="true"],
-    .platform-dashboard-views button[aria-pressed="true"], .users-tab[aria-selected="true"],
-    .db-console-tab.is-active, .po-switch button[aria-pressed="true"], .sg-embedded-tabs button[aria-pressed="true"],
-    .rw-primary, .connection-session-button[data-action="play"]) :is(svg, span) {
-    color: #ffffff !important;
-  }
-  #root :is(.pam-workspace, .rw-shell) :is(.rw-primary, .connection-session-button[data-action="play"]):hover:not(:disabled) {
-    background: var(--product-pine-dark) !important;
-    border-color: var(--product-pine-dark) !important;
+  #root :is(.pam-workspace, .rw-shell) :is(.rw-primary, .connection-session-button[data-action="play"]) {
+    background: var(--app-canvas) !important;
+    color: var(--app-ink) !important;
+    border-color: var(--app-ink) !important;
+    box-shadow: var(--product-shadow-selected) !important;
   }
   #root :is(.pam-workspace, .rw-shell) :is(.rw-action, .dashboard-shortcuts button, .connection-session-detail, .connection-session-button) {
     font-size: 12px !important;
@@ -539,7 +544,7 @@
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  #root :is(.pam-workspace, .rw-shell) :is(.pam-primary-link, .rw-action, .dashboard-shortcuts button,
+  #root :is(.pam-workspace, .rw-shell) :is(.rw-action, .dashboard-shortcuts button,
     .connection-session-button, .connection-session-detail, .report-tabs button, .connection-session-tabs button) {
     transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
   }
@@ -609,3 +614,7 @@
 
 .account-menu-action:disabled { opacity: .55; }
 .account-profile-dialog::backdrop { background: rgb(24 24 27 / 35%); }
+
+@layer ivoryOverrides {
+  #root .product-brand-text { color: #cc0000 !important; }
+}

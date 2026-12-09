@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import {getCurrentLocation} from './browserLocation';
+import {RequestLocationNotice} from './RequestLocation';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Globe, Terminal, X } from 'lucide-react';
 import { Panel } from './WorkspaceShell';
 import { workspaceApi } from './workspaceApi';
@@ -17,6 +19,8 @@ const allowed = (resource, mode) => resource.accounts.some(account => {
   const policy = resource.accessPolicies ? resource.accessPolicies[account.platform.toLowerCase()] : resource.accessPolicy;
   return policy?.enabled && policy.modes?.includes(mode);
 });
+const canConnect = resource => resource.supported && resource.accounts.length > 0 &&
+  (resource.asset.protocol === 'SSH' ? resource.smart?.eligible : modes.some(([mode]) => allowed(resource, mode)));
 
 export default function LeadAssets({ token, revision, onOpenRequests }) {
   const [data, setData] = useState(null);
@@ -34,7 +38,7 @@ export default function LeadAssets({ token, revision, onOpenRequests }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const reload = () => setRefresh(value => value + 1);
-  const api = (path, method, body) => workspaceApi(runtime + path, token, method, body);
+  const api = useCallback((path, method, body) => workspaceApi(runtime + path, token, method, body), [token]);
   useModalFocus(!!chooser || !!dialog, () => { setChooser(null); setDialog(null); }, busy);
 
   useEffect(() => {
@@ -94,6 +98,22 @@ export default function LeadAssets({ token, revision, onOpenRequests }) {
     setChooser(null);
   }
 
+  function startConnection(resource) {
+    if (!canConnect(resource)) return;
+    if (resource.asset.protocol === 'SSH') {
+      openConnection(resource, 'terminal');
+      return;
+    }
+    const availableModes = modes.filter(([mode]) => allowed(resource, mode));
+    if (availableModes.length === 1) openConnection(resource, availableModes[0][0]);
+    else setChooser(resource);
+  }
+
+  function connectFromCard(asset, resource) {
+    openAsset(asset);
+    startConnection(resource);
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (!dialog || busy) return;
@@ -107,7 +127,7 @@ export default function LeadAssets({ token, revision, onOpenRequests }) {
           response = await post(smart + '/groups/' + dialog.group.id + '/review', { version: dialog.group.version, note: reason });
         } else {
           response = await post(requestPath, {
-            kind: dialog.kind, reason, ...(member ? { userId: member } : {}),
+            kind: dialog.kind, reason, location: await getCurrentLocation(), ...(member ? { userId: member } : {}),
             ...(dialog.asset ? { assetKey: dialog.asset.key } : {}),
             ...(dialog.group ? { groupId: dialog.group.id } : {}),
             ...(dialog.intent ? { intent: dialog.intent } : {}),
@@ -145,18 +165,19 @@ export default function LeadAssets({ token, revision, onOpenRequests }) {
     {runtimeError && <div className="rw-message rw-error" role="alert">{runtimeError} <button className="rw-action" onClick={reload}>Retry</button></div>}
     {notice && <p className="rw-message" role="status">{notice}</p>}
     <div hidden={!!assetKey || !!connection}>
-      <LeadAssetInventory data={data.inventory} onDetails={openAsset} onRequest={openDialog}/>
+      <LeadAssetInventory data={data.inventory} resources={data.resources} canConnect={canConnect}
+        onDetails={openAsset} onConnect={connectFromCard}/>
     </div>
     {connection ? <>
       <button className="rw-action" onClick={() => setConnection(null)}><ArrowLeft size={15}/> Back to asset details</button>
       <LeadAssetConsole key={connection.resourceId + ':' + connection.mode + ':' + (connection.session?.id || '')}
         resource={selected} resourceName={connection.resourceName} mode={connection.mode}
-        initialSession={connection.session} api={api} token={token} onRefresh={reload}/>
+        initialSession={connection.session} api={api} onRefresh={reload}/>
     </> : assetKey && <>
       <button className="rw-action" onClick={() => { setAssetKey(''); setDetail(null); }}><ArrowLeft size={15}/> Back to My Assets</button>
       {detailError ? <Panel title="Asset details" action={<button className="rw-action" onClick={reload}>Retry</button>}><p className="rw-message rw-error" role="alert">{detailError}</p></Panel>
         : selectedAsset ? <LeadAssetDetails key={assetKey} asset={selectedAsset} {...{ detail, token, busy, onOpenRequests }}
-          inventory={data.inventory} personal={data} onConnect={resource => resource.asset.protocol === 'SSH' ? openConnection(resource, 'terminal') : setChooser(resource)} onResume={(resource, session) => openConnection(resource, session.mode, session)}
+          inventory={data.inventory} personal={data} canConnect={canConnect} onConnect={startConnection} onResume={(resource, session) => openConnection(resource, session.mode, session)}
           onRefresh={reload} onRequest={openDialog} onAction={openDialog}/>
           : <Panel title="Asset details"><p className="rw-message">This asset is no longer in your inventory.</p></Panel>}
     </>}
@@ -183,6 +204,7 @@ export default function LeadAssets({ token, revision, onOpenRequests }) {
         {needsReason && <label>Business reason<textarea required minLength={10}
           maxLength={1000} rows={4} value={reason} onChange={event => setReason(event.target.value)}/></label>}
         {dialog.path && <p>This affects the selected assignment for {dialog.member.name}. Active sessions on that assignment will end.</p>}
+        {adminRequest && <RequestLocationNotice/>}
         {error && <p className="rw-message rw-error" role="alert">{error}</p>}
         <button className="rw-action rw-primary" disabled={busy}>{busy ? 'Saving…' : adminRequest ? 'Send to administrator' : 'Confirm'}</button>
       </form>

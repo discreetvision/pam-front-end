@@ -131,21 +131,22 @@ export function AdminAuthPage({ onAuthenticated, onUserVerification, initialErro
 
   return (
     <div className="auth-page auth-stage flex min-h-screen flex-col text-slate-900">
+      <header className="mx-auto w-full max-w-[1400px] px-4 pt-6 sm:px-8 lg:px-12 xl:px-20">
+        <ProductBrand href="/" />
+      </header>
       <main className="auth-grid mx-auto grid w-full max-w-[1400px] flex-1 lg:grid-cols-[1.1fr_.9fr]">
-        <section className="hidden flex-col justify-between px-12 py-12 lg:flex xl:px-20">
-          <ProductBrand href="#/" />
+        <section className="hidden flex-col justify-center gap-8 px-12 py-12 lg:flex xl:px-20">
           <div className="max-w-xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--app-border)] bg-[var(--app-canvas)] px-3 py-2 text-xs font-bold tracking-widest text-[var(--app-ink)]"><ShieldCheck size={15}/> PRIVILEGED ACCESS MANAGEMENT</div>
             <h1 className="text-5xl font-semibold leading-tight tracking-tight text-[var(--app-ink)] xl:text-6xl">Every privileged action, protected.</h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Secure access with multi-factor authentication at sign-in.</p>
             <div className="mt-9 grid grid-cols-3 gap-3">{[["MFA", "Authenticator access"], ["RBAC", "Role-based views"], ["Audit", "Sign-in tracking"]].map(([a, b]) => <div key={a} className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-canvas)] p-4"><p className="font-semibold text-[var(--app-ink)]">{a}</p><p className="mt-1 text-xs text-slate-500">{b}</p></div>)}</div>
           </div>
-          <p className="text-xs text-slate-600">© 2026 KSPLPAM · Secure access</p>
+          <p className="text-xs text-slate-600">© 2026 <span className="product-brand-text">Kubernesis</span> PAM · Secure access</p>
         </section>
 
         <section className="flex items-center justify-center p-4 sm:p-8">
           <div className="auth-sign-in-card w-full max-w-[520px] border p-6 sm:p-9">
-            <ProductBrand className="mb-7 lg:hidden" />
             {view === "leadPassword" && <button type="button" disabled={busy} onClick={() => {
               feedback(); setNewPassword(""); setConfirmPassword(""); setCredentials(value => ({ ...value, password: "" })); setView("login");
             }} className="mb-6 flex items-center gap-2 text-sm font-medium text-slate-500"><ArrowLeft size={16}/>Back to sign in</button>}
@@ -160,7 +161,6 @@ export function AdminAuthPage({ onAuthenticated, onUserVerification, initialErro
               <label className="block text-sm font-medium text-slate-700">Email<input required autoComplete="username" type="email" value={credentials.email} onChange={update("email")} className="auth-input mt-2" placeholder="Enter your work email"/></label>
               <label className="block text-sm font-medium text-slate-700">Password<span className="relative mt-2 block"><input required autoComplete="current-password" type={showPassword ? "text" : "password"} value={credentials.password} onChange={update("password")} className="auth-input pr-12" placeholder="Enter your password"/><button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" aria-label="Toggle password visibility">{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span></label>
               <button disabled={busy} className="auth-primary">{busy ? "Checking credentials…" : <><LockKeyhole size={17}/> Continue securely</>}</button>
-              <button type="button" onClick={() => { feedback(); setView("setup"); }} className="w-full py-2 text-sm font-medium text-[var(--app-ink)] hover:text-[var(--app-ink)]">First-time PAM owner setup</button>
             </form>}
 
             {view === "leadPassword" && <form className="mt-7 space-y-4" onSubmit={handleLogin}>

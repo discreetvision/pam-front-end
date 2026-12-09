@@ -21,6 +21,7 @@ export async function requestJson(url, options, { details = false, fallback = "T
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const retryAfter = response.headers.get("Retry-After");
+    const retryAfterSeconds = /^\d+$/.test(retryAfter || "") ? Number(retryAfter) : null;
     const generic = {
       401: "Your session ended. Sign in again.",
       403: "Your account doesn’t have permission for this action.",
@@ -29,9 +30,11 @@ export async function requestJson(url, options, { details = false, fallback = "T
       504: "PAM took too long to respond. Try again.",
     };
     const message = response.status === 429
-      ? (/^\d+$/.test(retryAfter || "") ? "Too many requests. Try again in " + retryAfter + " seconds." : "Too many requests. Wait a moment and try again.")
+      ? [payload?.message || "Too many requests.", retryAfterSeconds === null ? "Wait a moment and try again." : `Try again in ${retryAfterSeconds} seconds.`].join(" ")
       : (typeof payload?.message === "string" && payload.message.trim()) || generic[response.status] || fallback;
-    throw Object.assign(new Error([message, ...(details ? validationDetails(payload?.errors) : [])].join(" ")), { status: response.status });
+    throw Object.assign(new Error([message, ...(details ? validationDetails(payload?.errors) : [])].join(" ")), {
+      status: response.status, code: payload?.code, retryAfterSeconds,
+    });
   }
   if (!payload || typeof payload !== "object") {
     throw Object.assign(new Error("PAM returned an unexpected response. Try again."), { status: response.status });

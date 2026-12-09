@@ -1,126 +1,299 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, CheckCircle2, CircleHelp, Cloud, Database, Download, FileSpreadsheet, KeyRound, LoaderCircle, LockKeyhole, RefreshCw, Server, ShieldCheck, Upload, Globe } from "lucide-react";
+import { Download, FileSpreadsheet, RefreshCw, Upload } from "lucide-react";
 import { adminAuthApi } from "../auth/adminAuthApi";
+import { accountImportColumns, getAccountImportColumns, makeAccountImportTemplate } from "./accountImportColumns.mjs";
 
-const ACCEPTED = ".csv,.xlsx,.json";
-const TYPES = [
-  ["database", "Database", "MySQL, MongoDB, PostgreSQL, SQL Server, Oracle", "platform · host · username · password", Database],
-  ["server", "Server", "Linux, macOS or Windows · SSH / WinRM HTTPS", "os_type · host · auth_type · raw_secret", Server],
-  ["api_credential", "API credential", "OAuth client, API key or service account", "credential_type · client_id · secret", KeyRound],
-  ["web_account", "Website login", "Website URL, username and password", "website_url · username · password", Globe],
-  ["cloud_application", "Cloud application", "Entra ID, AWS, Google Workspace, Key Vault", "provider · provider-specific credential fields", Cloud],
-];
+const panel = "rounded-xl border border-slate-200 bg-white p-5";
+const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:border-[#155968] hover:text-[#155968] disabled:opacity-50";
+const link = "text-sm font-semibold text-[#155968] underline underline-offset-2 disabled:opacity-50";
 
-function StatusPill({ status }) {
-  const style = status === "completed" ? "bg-emerald-50 text-emerald-700" : status === "failed" ? "bg-rose-50 text-rose-700" : status === "uploaded" ? "bg-slate-100 text-slate-600" : "bg-sky-50 text-sky-700";
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${style}`}>{status}</span>;
+function ColumnList({ title, columns }) {
+  return <div>
+    <h4 className="mb-2 text-sm font-semibold text-slate-800">{title}</h4>
+    <ul className="flex flex-wrap gap-1.5">
+      {columns.map(column => <li key={column} className="rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">{column}</li>)}
+    </ul>
+  </div>;
+}
+
+function ColumnGuide() {
+  const [type, setType] = useState("database");
+  const [provider, setProvider] = useState("microsoft_entra");
+  const providers = accountImportColumns[type].providers;
+  const { required, conditional, optional, help } = getAccountImportColumns(type, provider);
+
+  function downloadTemplate() {
+    const blob = new Blob([makeAccountImportTemplate(type, provider)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const download = document.createElement("a");
+    download.href = url;
+    download.download = `pam-accounts-${providers ? provider : type}.csv`;
+    download.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return <section className={panel} aria-labelledby="account-import-columns">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 id="account-import-columns" className="font-semibold text-slate-900">File columns</h3>
+        <p className="mt-1 text-sm text-slate-600">Use one row per account. A file can include multiple account types.</p>
+      </div>
+      <button type="button" onClick={downloadTemplate} className={button}><Download size={16} /> Download CSV template</button>
+    </div>
+    <div className="my-4 grid gap-3 sm:grid-cols-2">
+      <label className="text-sm font-medium text-slate-800">Account type
+        <select className="auth-input mt-1" value={type} onChange={event => setType(event.target.value)}>
+          {Object.entries(accountImportColumns).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
+        </select>
+      </label>
+      {providers && <label className="text-sm font-medium text-slate-800">Cloud provider
+        <select className="auth-input mt-1" value={provider} onChange={event => setProvider(event.target.value)}>
+          {Object.entries(providers).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
+        </select>
+      </label>}
+    </div>
+    <p className="mb-4 text-sm text-slate-600">
+      Set <code>account_type</code> to <code className="font-semibold">{type}</code>.
+      {providers && <> Set <code>provider</code> to <code className="font-semibold">{provider}</code>.</>}
+    </p>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <ColumnList title="Required columns" columns={required} />
+      <ColumnList title="Optional columns" columns={optional} />
+    </div>
+    {Object.keys(conditional).length > 0 && <div className="mt-4">
+      <h4 className="text-sm font-semibold text-slate-800">Required in some cases</h4>
+      <dl className="mt-2 space-y-2 text-sm text-slate-600">
+        {Object.entries(conditional).map(([column, detail]) => <div key={column} className="flex flex-wrap gap-x-2">
+          <dt className="font-mono text-xs font-semibold leading-5 text-slate-800">{column}</dt><dd>{detail}</dd>
+        </div>)}
+      </dl>
+    </div>}
+    {help.length > 0 && <details className="mt-4 border-t border-slate-200 pt-3 text-sm text-slate-600">
+      <summary className="cursor-pointer font-semibold text-[#155968]">Accepted values and defaults</summary>
+      <ul className="mt-2 list-disc space-y-2 pl-5">{help.map(detail => <li key={detail}>{detail}</li>)}</ul>
+    </details>}
+  </section>;
+}
+
+function ImportHistory({ jobs, onRefresh, onReport, onRetry, busy }) {
+  return <section className={panel} aria-labelledby="account-import-history">
+    <div className="flex items-center justify-between gap-3">
+      <h3 id="account-import-history" className="font-semibold text-slate-900">Import history</h3>
+      <button type="button" onClick={onRefresh} className={button}><RefreshCw size={15} /> Refresh</button>
+    </div>
+    {jobs.length === 0 ? <p className="mt-3 text-sm text-slate-600">No imports started yet.</p> :
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-slate-600"><tr>
+            <th scope="col" className="p-3">File</th><th scope="col" className="p-3">Status</th>
+            <th scope="col" className="p-3">Results</th><th scope="col" className="p-3">Actions</th>
+          </tr></thead>
+          <tbody>{jobs.map(job => {
+            const finished = ["completed", "failed"].includes(job.status);
+            return <tr key={job.id} className="border-t border-slate-200 align-top">
+              <td className="p-3"><span className="break-all font-medium text-slate-900">{job.originalFilename}</span>
+                <span className="mt-1 block text-xs text-slate-600">{new Date(job.createdAt).toLocaleString()}</span></td>
+              <td className="p-3 capitalize">{job.status}
+                {!finished && <progress className="mt-1 block w-24 accent-[#155968]" value={job.progress} max="100" aria-label="Import progress" />}</td>
+              <td className="p-3 text-slate-600">
+                {job.successfulRecords} added, {job.failedRecords} failed, {job.skippedRecords} skipped
+                {job.errorMessage && <p className="mt-1 text-xs text-rose-700">{job.errorMessage}</p>}
+              </td>
+              <td className="p-3"><div className="flex flex-wrap gap-2">
+                {finished && <button type="button" className={link} onClick={() => onReport(job.id)}>Download row report</button>}
+                {finished && (job.status === "failed" || job.failedRecords > 0) &&
+                  <button type="button" className={link} disabled={busy} onClick={() => onRetry(job.id)}>Retry failed rows</button>}
+              </div></td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>}
+  </section>;
 }
 
 export default function AccountBulkImport({ accessToken, onImportComplete }) {
-  const [file, setFile] = useState(null);
   const [draft, setDraft] = useState(null);
   const [validation, setValidation] = useState(null);
   const [jobs, setJobs] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const [dragging, setDragging] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const completedIds = useRef(new Set());
-  const historyLoaded = useRef(false);
+  const completedIds = useRef(null);
+  const activeImport = jobs.some(job => ["queued", "running"].includes(job.status));
 
   const loadHistory = useCallback(async () => {
     try {
-      const result = await adminAuthApi.listAccountImports(accessToken);
-      const history = result.jobs || [];
-      if (!historyLoaded.current) {
-        for (const job of history) if (job.status === "completed") completedIds.current.add(job.id);
-        historyLoaded.current = true;
-      }
-      setJobs(history);
-      return history;
-    } catch (cause) { setError(cause.message || "Could not load import history."); return []; }
+      const { jobs: history = [] } = await adminAuthApi.listAccountImports(accessToken);
+      completedIds.current ??= new Set(history.filter(job => job.status === "completed").map(job => job.id));
+      setJobs(history.filter(job => job.status !== "uploaded"));
+    } catch (cause) {
+      setError(cause.message || "Could not load import history.");
+    }
   }, [accessToken]);
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
   useEffect(() => {
-    if (!jobs.some((job) => ["queued", "running"].includes(job.status))) return undefined;
+    if (!activeImport) return;
     const timer = window.setInterval(loadHistory, 2500);
     return () => window.clearInterval(timer);
-  }, [jobs, loadHistory]);
+  }, [activeImport, loadHistory]);
 
   useEffect(() => {
-    for (const job of jobs) {
-      if (job.status === "completed" && !completedIds.current.has(job.id)) {
-        completedIds.current.add(job.id);
-        onImportComplete?.();
-      }
-    }
+    const seen = completedIds.current;
+    const completed = jobs.filter(job => job.status === "completed" && !seen?.has(job.id));
+    if (!completed.length || !seen) return;
+    for (const job of completed) seen.add(job.id);
+    onImportComplete?.();
   }, [jobs, onImportComplete]);
 
-  async function inspect(selectedFile) {
-    if (!selectedFile) return;
-    setFile(selectedFile); setDraft(null); setValidation(null); setConfirmed(false); setError(""); setNotice(""); setBusy(true);
-    try {
-      const result = await adminAuthApi.uploadAccountImport(accessToken, selectedFile);
-      setDraft(result.upload);
-      setNotice("File uploaded securely. Secret values stay hidden in this preview.");
-    } catch (cause) { setError(cause.message || "Could not read this file."); }
-    finally { setBusy(false); }
+  async function validateDraft(upload) {
+    setBusy("Checking rows…");
+    const result = await adminAuthApi.validateAccountImport(accessToken, upload.id);
+    setValidation(result.validation);
   }
 
-  async function validateAll() {
-    if (!draft) return;
-    setBusy(true); setError(""); setValidation(null); setConfirmed(false);
+  async function inspect(file) {
+    if (!file || busy) return;
+    setError("");
+    setNotice("");
+    if (!/\.(csv|xlsx|json)$/i.test(file.name)) {
+      setError("Choose a CSV, XLSX, or JSON file.");
+      return;
+    }
+    setDraft(null);
+    setValidation(null);
+    setConfirmed(false);
+    setBusy("Uploading file…");
     try {
-      const result = await adminAuthApi.validateAccountImport(accessToken, draft.id);
-      setValidation(result.validation);
-    } catch (cause) { setError(cause.message || "Could not validate the file."); }
-    finally { setBusy(false); }
+      const { upload } = await adminAuthApi.uploadAccountImport(accessToken, file);
+      setDraft(upload);
+      await validateDraft(upload);
+    } catch (cause) {
+      setError(cause.message || "Could not prepare this file.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function retryValidation() {
+    setError("");
+    try { await validateDraft(draft); }
+    catch (cause) { setError(cause.message || "Could not check this file."); }
+    finally { setBusy(""); }
   }
 
   async function startImport() {
-    if (!draft || !validation || !confirmed) return;
-    setBusy(true); setError(""); setNotice("");
+    if (!draft || !validation?.structurallyValid || !confirmed || busy) return;
+    setBusy("Starting import…");
+    setError("");
+    setNotice("");
     try {
-      await adminAuthApi.startAccountImport(accessToken, draft.id);
-      setDraft(null); setFile(null); setValidation(null); setConfirmed(false);
-      setNotice("Import queued. Connection checks and secure storage are running in the background.");
+      const { job } = await adminAuthApi.startAccountImport(accessToken, draft.id);
+      setJobs(current => [{
+        ...job, originalFilename: draft.filename, createdAt: new Date().toISOString(),
+        progress: 0, successfulRecords: 0, failedRecords: 0, skippedRecords: 0,
+      }, ...current.filter(item => item.id !== job.id)]);
+      setDraft(null);
+      setValidation(null);
+      setConfirmed(false);
+      setNotice("Import queued. Track results in Import history.");
       await loadHistory();
-    } catch (cause) { setError(cause.message || "Could not start the import."); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      setError(cause.message || "Could not start the import.");
+    } finally {
+      setBusy("");
+    }
   }
 
-  return <div className="mt-6 space-y-5">
-    <section className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-[#103d49] via-[#145766] to-[#1d7080] p-6 text-white shadow-lg shadow-[#123e49]/15 sm:p-7">
-      <div className="pointer-events-none absolute -right-16 -top-28 -z-10 size-80 rounded-full border-[36px] border-white/[0.06]"/>
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between"><div><div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[.16em] text-cyan-100"><ShieldCheck size={14}/> Secure bulk onboarding</div><h2 className="mt-3 text-2xl font-semibold tracking-tight">Import accounts from a file</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-cyan-50/80">Bring databases, servers, API keys, website logins and cloud credentials into your organization. Every supported connection is checked before it is saved.</p></div><button onClick={() => adminAuthApi.downloadAccountImportTemplate(accessToken).catch((cause) => setError(cause.message))} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#124b59] shadow-sm transition hover:bg-cyan-50"><Download size={16}/> Get CSV template</button></div>
-      <div className="mt-5 flex flex-wrap gap-2">{["CSV", "Excel XLSX", "JSON"].map((format) => <span key={format} className="rounded-md border border-white/15 bg-white/[.08] px-2.5 py-1 text-xs font-medium text-cyan-50">{format}</span>)}<span className="rounded-md border border-white/15 bg-white/[.08] px-2.5 py-1 text-xs font-medium text-cyan-50">Up to 5 MiB</span></div>
-    </section>
+  async function retryImport(id) {
+    if (busy) return;
+    setBusy("Queuing retry…");
+    setError("");
+    setNotice("");
+    try {
+      await adminAuthApi.retryAccountImport(accessToken, id);
+      completedIds.current?.delete(id);
+      setJobs(current => current.map(job => job.id === id ? { ...job, status: "queued" } : job));
+      setNotice("Retry queued for failed rows.");
+      await loadHistory();
+    } catch (cause) {
+      setError(cause.message || "Could not retry this import.");
+    } finally {
+      setBusy("");
+    }
+  }
 
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{TYPES.map(([id, title, detail, fields, Icon]) => <div key={id} className="rounded-xl border border-slate-200 bg-white p-4"><span className="grid size-9 place-items-center rounded-lg bg-[#e7f3f5] text-[#155968]"><Icon size={18}/></span><p className="mt-3 text-sm font-semibold text-slate-800">{title}</p><p className="mt-1 text-xs leading-5 text-slate-500">{detail}</p><p className="mt-2 border-t border-slate-100 pt-2 font-mono text-[10px] leading-4 text-slate-400">{fields}</p></div>)}</div>
+  function downloadReport(id) {
+    setError("");
+    adminAuthApi.downloadAccountImportErrors(accessToken, id).catch(cause => setError(cause.message));
+  }
 
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(360px,.95fr)]">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e7f3f5] text-[#155968]"><FileSpreadsheet size={19}/></span><div><h3 className="font-semibold text-slate-900">Prepare your import</h3><p className="mt-1 text-sm leading-5 text-slate-500">Use one row per account and the <code className="rounded bg-slate-100 px-1">account_type</code> column to choose its type.</p></div></div>
-        <div onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); inspect(event.dataTransfer.files?.[0]); }} className={`mt-5 rounded-2xl border-2 border-dashed p-6 text-center transition sm:p-8 ${dragging ? "border-[#287987] bg-[#f0f9fa]" : "border-slate-300 bg-slate-50 hover:border-[#83b8c0]"}`}>
-          <span className="mx-auto grid size-12 place-items-center rounded-xl bg-white text-[#155968] shadow-sm"><Upload size={21}/></span><p className="mt-3 text-sm font-semibold text-slate-800">{file?.name || "Drop your account file here"}</p><p className="mt-1 text-xs text-slate-500">Choose a file from your computer · CSV, XLSX or JSON</p><label className="mt-4 inline-flex min-h-10 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-[#287987] hover:text-[#155968]">Browse files<input type="file" accept={ACCEPTED} className="sr-only" onChange={(event) => inspect(event.target.files?.[0])}/></label>
+  return <div className="mt-6 space-y-4">
+    <h2 className="text-xl font-semibold text-slate-900">Import accounts from a file</h2>
+    <ColumnGuide />
+    <section className={panel} aria-labelledby="account-import-upload">
+      <h3 id="account-import-upload" className="font-semibold text-slate-900">Upload and review</h3>
+      <div
+        onDragOver={event => { event.preventDefault(); if (!busy) setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={event => { event.preventDefault(); setDragging(false); inspect(event.dataTransfer.files?.[0]); }}
+        className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-4 ${dragging ? "border-[#155968] bg-teal-50" : "border-slate-300 bg-slate-50"}`}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <FileSpreadsheet size={21} className="shrink-0 text-[#155968]" />
+          <div className="min-w-0">
+            <p className="break-all text-sm font-medium text-slate-900">{draft?.filename || "Drop a file here"}</p>
+            <p className="text-xs text-slate-600">CSV, XLSX or JSON</p>
+          </div>
         </div>
-        <div className="mt-4 flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-600"><LockKeyhole size={15} className="mt-0.5 shrink-0 text-[#287987]"/><p>The uploaded file is encrypted in temporary private storage. Passwords, keys and secrets are never shown in previews or stored in import history. The source is removed after processing.</p></div>
-        {draft && <div className="mt-5 border-t border-slate-100 pt-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h4 className="font-semibold text-slate-900">Review rows</h4><p className="mt-1 text-xs text-slate-500">{draft.totalRecords.toLocaleString()} accounts · showing up to 10 rows · credential values hidden</p></div><button disabled={busy} onClick={validateAll} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#b9dce1] px-3 text-sm font-semibold text-[#155968] hover:bg-[#f2fafb] disabled:opacity-50">{busy ? <LoaderCircle size={15} className="animate-spin"/> : <Check size={15}/>}Validate all rows</button></div>
-          <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200"><table className="min-w-full text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">Row</th><th className="p-3">Account type</th><th className="p-3">Review</th></tr></thead><tbody>{(validation?.preview || draft.preview).map((row) => <tr key={row.rowNumber} className="border-t border-slate-100"><td className="p-3 tabular-nums text-slate-500">{row.rowNumber}</td><td className="p-3 capitalize">{(row.accountType || "Unknown").replaceAll("_", " ")}</td><td className={`p-3 ${row.ready === false ? "text-rose-700" : "text-emerald-700"}`}>{row.message}</td></tr>)}</tbody></table></div>
-          {validation && <div className={`mt-3 flex items-start gap-2 rounded-xl border p-3 text-sm ${validation.needsAttention ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{validation.needsAttention ? <AlertCircle size={17} className="mt-0.5 shrink-0"/> : <CheckCircle2 size={17} className="mt-0.5 shrink-0"/>}<p><strong>{validation.structurallyValid} ready</strong> · {validation.needsAttention} need attention · {validation.total} total. Credential connections are checked while the job runs.</p></div>}
-          <label className="mt-4 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-1"/><span>I reviewed this file and confirm it contains account credentials for my organization.</span></label>
-          <button disabled={!validation || !confirmed || busy} onClick={startImport} className="mt-4 min-h-11 rounded-lg bg-[#155968] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#124b59] disabled:cursor-not-allowed disabled:opacity-45">{busy ? "Starting import…" : `Import ${draft.totalRecords.toLocaleString()} accounts`}</button>
-        </div>}
-        {notice && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}{error && <p role="alert" className="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><div className="flex items-center justify-between gap-3"><div><h3 className="font-semibold text-slate-900">Import activity</h3><p className="mt-1 text-sm text-slate-500">Track validation and account creation.</p></div><button onClick={loadHistory} aria-label="Refresh imports" className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"><RefreshCw size={16}/></button></div>
-        <div className="mt-4 space-y-3">{jobs.map((job) => <article key={job.id} className="rounded-xl border border-slate-200 p-4"><div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500"><FileSpreadsheet size={17}/></span><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{job.originalFilename}</p><p className="mt-1 text-xs text-slate-500">{new Date(job.createdAt).toLocaleString()} · {job.totalRecords} rows</p></div></div><StatusPill status={job.status}/></div>
-          {job.status !== "uploaded" && <><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#287987] transition-all" style={{ width: `${job.progress}%` }}/></div><p className="mt-2 text-xs text-slate-600">{job.progress}% · {job.successfulRecords} added · {job.failedRecords} failed · {job.skippedRecords} skipped</p>{job.errorMessage && <p className="mt-2 text-xs text-amber-800">{job.errorMessage}</p>}</>}
-          <div className="mt-3 flex flex-wrap gap-4">{["completed", "failed"].includes(job.status) && <button onClick={() => adminAuthApi.downloadAccountImportErrors(accessToken, job.id).catch((cause) => setError(cause.message))} className="text-xs font-semibold text-[#155968] underline underline-offset-2">Download row report</button>}{(job.status === "failed" || (job.status === "completed" && job.failedRecords > 0)) && <button onClick={async () => { try { await adminAuthApi.retryAccountImport(accessToken, job.id); setNotice("Retry queued for the rows that need attention."); await loadHistory(); } catch (cause) { setError(cause.message); } }} className="text-xs font-semibold text-[#155968] underline underline-offset-2">Retry failed rows</button>}</div>
-        </article>)}{!jobs.length && <div className="rounded-xl border border-dashed border-slate-200 px-4 py-9 text-center"><CircleHelp className="mx-auto text-slate-300" size={24}/><p className="mt-3 text-sm font-medium text-slate-700">No account imports yet</p><p className="mt-1 text-xs text-slate-500">Choose a file to begin a secure bulk import.</p></div>}</div>
-      </section>
-    </div>
+        <label className={`${button} focus-within:ring-2 focus-within:ring-[#155968] ${busy ? "opacity-50" : "cursor-pointer"}`}>
+          <Upload size={16} /> {draft ? "Choose another file" : "Choose file"}
+          <input type="file" accept=".csv,.xlsx,.json" disabled={Boolean(busy)} className="sr-only" onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            inspect(file);
+          }} />
+        </label>
+      </div>
+      {busy && <p role="status" className="mt-3 text-sm text-slate-600">{busy}</p>}
+      {error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      {notice && <p role="status" className="mt-3 rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{notice}</p>}
+      {draft && <div className="mt-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="font-medium text-slate-900">{draft.totalRecords.toLocaleString()} rows</h4>
+            <p className="text-xs text-slate-600">
+              {validation ? "Up to 10 rows, with errors first. " : "Up to 10 rows. "}Credential values are hidden.
+            </p>
+          </div>
+          {!validation && !busy && <button type="button" className={button} onClick={retryValidation}>Check all rows</button>}
+        </div>
+        <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-slate-600"><tr><th scope="col" className="p-2">Row</th><th scope="col" className="p-2">Account type</th><th scope="col" className="p-2">File check</th></tr></thead>
+            <tbody>{(validation?.preview || draft.preview).map(row => <tr key={row.rowNumber} className="border-t border-slate-200">
+              <td className="p-2 tabular-nums">{row.rowNumber}</td>
+              <td className="p-2">{accountImportColumns[row.accountType]?.label || "Unknown"}</td>
+              <td className={`p-2 ${row.ready ? "text-slate-600" : "text-rose-700"}`}>{row.ready ? "Ready for import" : row.message}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        {validation && <p role="status" className={`rounded-lg p-3 text-sm ${validation.needsAttention ? "bg-amber-50 text-amber-900" : "bg-teal-50 text-teal-900"}`}>
+          <strong>{validation.structurallyValid} ready</strong>, {validation.needsAttention} need changes. Connection and login checks run during import where supported.
+          {validation.needsAttention > 0 && (validation.structurallyValid > 0
+            ? " Fix the file and upload it again, or import now and see failed rows in the report."
+            : " Fix the file and upload it again.")}
+        </p>}
+        {validation?.structurallyValid > 0 && <label className="flex items-center gap-2 text-sm text-slate-800">
+          <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={Boolean(busy)} />
+          I’ve reviewed this file and confirm these accounts belong to my organization.
+        </label>}
+        <button type="button" disabled={!validation?.structurallyValid || !confirmed || Boolean(busy)} onClick={startImport}
+          className="min-h-10 rounded-lg bg-[#155968] px-4 text-sm font-semibold text-white hover:bg-[#124b59] disabled:opacity-50">Start import</button>
+      </div>}
+    </section>
+    <ImportHistory jobs={jobs} onRefresh={loadHistory} onReport={downloadReport} onRetry={retryImport} busy={Boolean(busy)} />
   </div>;
 }

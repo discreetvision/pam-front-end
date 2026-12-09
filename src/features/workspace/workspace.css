@@ -66,3 +66,13 @@
   #root .rw-shell { grid-template-columns: minmax(0, 1fr) !important; }
   .rw-sidebar nav :is(a, button) { white-space: nowrap; }
 }
+.rw-modal.rw-review-modal { max-width: 600px; }
+.rw-review-modal .rw-form p { overflow-wrap: anywhere; }
+.rw-review-modal .rw-form textarea { min-height: 8rem; font-size: 14px; }
+.rw-review-modal .rw-form > button { justify-self: end; }
+.rw-sidebar-branding { margin-top: auto; padding-top: 12px; flex-shrink: 0; }
+.rw-mobile-branding { display: none; }
+@media (max-width: 760px) {
+  .rw-sidebar-branding { display: none; }
+  .rw-mobile-branding { display: block; width: 100%; max-width: 20rem; margin-top: auto; padding: 0 18px 16px; }
+}

@@ -41,7 +41,7 @@ export function LeadRequests({ data, person, asset, renderRows, ...filters }) {
   const totals = ['pending', 'lead_approved', 'fulfilled'].map(status => ({ label: requestLabel(status), value: data.requests.filter(r => r.status === status).length, icon: ClipboardCheck }));
   return <div className="rw-stack"><Stats items={totals}/>
     <Panel title="Team requests" description="Team approval sends the request to a tenant administrator for the access decision." action={<Filters {...filters} options={{ all: 'All statuses', ...requestStatus }} subject="requests"/>}>
-      <DashboardRows label="Team requests" rows={rows} filterKey={`${data.team.id}/${filters.query}/${filters.filter}`}>{page =>
+      <DashboardRows label="Team requests" rows={rows} fixedPageSize={5} filterKey={`${data.team.id}/${filters.query}/${filters.filter}`}>{page =>
         <Table columns={requestColumns} rows={renderRows(page)} empty="No matching requests"/>
       }</DashboardRows>
     </Panel>

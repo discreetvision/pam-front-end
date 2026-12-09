@@ -1,6 +1,6 @@
-﻿import { useRef, useState } from "react";
+import { useRef, useState } from "react";
 
-export default function TrustedCaField({ name = "trustedCa" }) {
+export default function TrustedCaField({ name = "trustedCa", required = false }) {
   const input = useRef(null);
   const [error, setError] = useState("");
 
@@ -23,8 +23,8 @@ export default function TrustedCaField({ name = "trustedCa" }) {
   }
 
   return <div className="min-w-0 sm:col-span-2">
-    <label className="block text-sm font-medium">Trusted CA certificate (optional)
-      <textarea ref={input} name={name} rows={3} maxLength={16384} spellCheck={false} className="auth-input mt-2 font-mono text-xs" placeholder="Paste a PEM certificate or choose a file below" />
+    <label className="block text-sm font-medium">Trusted CA certificate{required ? "" : " (optional)"}
+      <textarea ref={input} name={name} required={required} rows={3} maxLength={16384} spellCheck={false} className="auth-input mt-2 font-mono text-xs" placeholder="Paste a PEM certificate or choose a file below" />
     </label>
     <label className="mt-2 block text-xs text-slate-600">Upload PEM
       <input type="file" accept=".pem,.crt,.cer" onChange={upload} className="ml-2 max-w-full text-xs" />

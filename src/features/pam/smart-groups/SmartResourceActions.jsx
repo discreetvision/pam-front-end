@@ -1,3 +1,5 @@
+import {getCurrentLocation} from '../../workspace/browserLocation';
+import {RequestLocationNotice} from '../../workspace/RequestLocation';
 import { useState } from 'react';
 import { ClipboardCheck, Pencil } from 'lucide-react';
 import ApprovalDuration from './ApprovalDuration';
@@ -37,7 +39,7 @@ export default function SmartResourceActions({ resource, token, onRefresh, lead 
     setError('');
     try {
       if (requesting) {
-        await workspaceApi(root + '/requests', token, 'POST', {grantId: resource.id, reason, durationMinutes: Number(minutes), ...(ticket ? {ticket} : {})});
+        await workspaceApi(root + '/requests', token, 'POST', {grantId: resource.id, reason, durationMinutes: Number(minutes), location: await getCurrentLocation(), ...(ticket ? {ticket} : {})});
       } else {
         await workspaceApi(root + '/manage/' + resource.id, token, 'PATCH', {name, reason});
       }
@@ -67,6 +69,7 @@ export default function SmartResourceActions({ resource, token, onRefresh, lead 
             <label>Ticket ID (optional)<input name="ticket" maxLength={100} disabled={busy}/></label>
           </> : <label>Display name<input required minLength={2} maxLength={120} value={name} onChange={event => setName(event.target.value)}/></label>}
           <label>Business reason<textarea autoFocus required minLength={10} maxLength={1000} value={reason} onChange={event => setReason(event.target.value)}/></label>
+          {requesting && <RequestLocationNotice/>}
           {error && <p className="rw-message rw-error" role="alert">{error}</p>}
           <button className="rw-action rw-primary" disabled={busy}>{busy ? 'Working…' : requesting ? 'Submit request' : 'Save name'}</button>
         </form>

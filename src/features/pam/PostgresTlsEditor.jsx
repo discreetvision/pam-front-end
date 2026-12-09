@@ -1,4 +1,5 @@
 import TrustedCaField from "./TrustedCaField";
+import MssqlTlsFields from "./MssqlTlsFields";
 ﻿import { useState } from "react";
 import { adminAuthApi } from "../auth/adminAuthApi";
 
@@ -85,23 +86,34 @@ export default function PostgresTlsEditor({ account, token, onUpdated }) {
   </form>;
 }
 
-export function DatabaseCaEditor({ account, token }) {
+export function DatabaseCaEditor({ account, token, onUpdated }) {
+  const isMssql = account.platform === "mssql";
+  const [savedMode, setSavedMode] = useState(account.tlsVerificationMode || "public_trust");
+  const [formVersion, setFormVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    const ca = new FormData(form).get("trustedCa")?.trim();
-    if (!ca) {
+    const fields = new FormData(form);
+    const trustedCa = fields.get("trustedCa")?.trim() || undefined;
+    const tlsVerificationMode = isMssql ? fields.get("tlsVerificationMode") : undefined;
+    if ((!isMssql || tlsVerificationMode === "custom_ca") && !trustedCa) {
       setFeedback({ error: true, message: "Enter or upload a trusted CA certificate." });
       return;
     }
     setBusy(true);
     setFeedback(null);
     try {
-      const response = await adminAuthApi.updateDatabaseCa(token, account.id, ca);
-      form.reset();
+      const response = await adminAuthApi.updateDatabaseCa(token, account.id, { trustedCa, tlsVerificationMode });
+      if (isMssql) {
+        setSavedMode(tlsVerificationMode);
+        setFormVersion(version => version + 1);
+        await onUpdated?.();
+      } else {
+        form.reset();
+      }
       setFeedback({ message: response.message });
     } catch (error) {
       setFeedback({ error: true, message: error.message });
@@ -111,11 +123,11 @@ export function DatabaseCaEditor({ account, token }) {
   }
 
   return <details className="mt-2 min-w-48 text-left normal-case">
-    <summary className="cursor-pointer text-sm font-medium text-teal-800">Manage certificate</summary>
+    <summary className="cursor-pointer text-sm font-medium text-teal-800">{isMssql ? "TLS verification" : "Manage certificate"}</summary>
     <form onSubmit={submit} className="mt-2">
       <fieldset disabled={busy} className="space-y-2">
-        <TrustedCaField />
-        <button className="rounded-md bg-teal-800 px-3 py-2 text-xs font-medium text-white">{busy ? "Checking connection…" : "Verify and save CA"}</button>
+        {isMssql ? <MssqlTlsFields key={formVersion} initialMode={savedMode} /> : <TrustedCaField />}
+        <button className="rounded-md bg-teal-800 px-3 py-2 text-xs font-medium text-white">{busy ? "Checking connection…" : isMssql ? "Verify and save TLS settings" : "Verify and save CA"}</button>
         {feedback && <p role={feedback.error ? "alert" : "status"} className="text-xs">{feedback.message}</p>}
       </fieldset>
     </form>

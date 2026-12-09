@@ -21,7 +21,7 @@
 
 .auth-input:focus {
   border-color: var(--app-ink);
-  background: white;
+  background: var(--app-canvas);
   box-shadow: 0 0 0 4px rgb(24 24 27 / 8%);
 }
 
@@ -438,7 +438,7 @@
     border-color: var(--app-border) !important;
   }
   #root, #root * { background-image: none !important; }
-  #root :is(main,section,article,header,aside,nav,footer,dialog,fieldset,table,thead,tbody,tr,th,td,input,select,textarea,pre,[role="dialog"],[role="alertdialog"],[class*="bg-"],[class*="card"],[class*="panel"],[class*="toolbar"],[class*="workspace"],[class*="terminal"],[class*="sidebar"],[class*="surface"],.pam-overview,.po-hero,.po-switch,.connection-account-identity,.connection-assigned-destination,.connection-session-summary > div,.auth-page,.auth-grid,.auth-sign-in-card,.platform-metric,.rw-stat,.lead-metric,.admin-db-editor-footer):not(:where(.fixed.inset-0, button)) {
+  #root :is(main,section,article,header,aside,nav,footer,dialog,fieldset,table,thead,tbody,tr,th,td,input,select,textarea,pre,[role="main"],[role="banner"],[role="complementary"],[role="contentinfo"],[role="tabpanel"],[role="dialog"],[role="alertdialog"],[class*="bg-"],[class*="card"],[class*="panel"],[class*="toolbar"],[class*="workspace"],[class*="terminal"],[class*="sidebar"],[class*="surface"],.pam-overview,.po-hero,.po-switch,.connection-account-identity,.connection-assigned-destination,.connection-session-summary > div,.auth-page,.auth-grid,.auth-sign-in-card,.platform-metric,.rw-stat,.lead-metric,.admin-db-editor-footer):not(:where(.fixed.inset-0, button)) {
     background-color: var(--app-canvas) !important;
   }
   #root :is(
@@ -449,7 +449,9 @@
     .access-overview-metric, .lead-overview, .lead-overview-link, .aws-profile-state,
     .report-chart, .report-results, .report-job-status, .se-report-preview, .se-metric,
     .audit-header, .audit-results-heading, .audit-integrity, .sg-warning,
-    .up-session-countdown, .asset-session-status, .po-error, .po-event-icon
+    .up-session-countdown, .asset-session-status, .po-error, .po-event-icon,
+    .dashboard-hero, .platform-dashboard-header, .rw-page-head, .connection-header,
+    .auth-stage .auth-grid, .auth-stage .auth-grid > section, .auth-stage .auth-sign-in-card
   ) {
     background-color: var(--app-canvas) !important;
   }
@@ -459,7 +461,7 @@
     .bg-green-800, .bg-emerald-800, .bg-teal-800, .bg-cyan-800, .bg-sky-800,
     .bg-blue-800, .bg-indigo-800, .bg-violet-800, .bg-purple-800, .bg-fuchsia-800, .bg-pink-800, .bg-rose-800,
     [class~="hover:bg-slate-800"]:hover, [class~="hover:bg-zinc-800"]:hover, [class~="hover:bg-rose-800"]:hover
-  ):not(button) {
+  ):not(:is(button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"])) {
     background-color: var(--app-subtle) !important;
   }
   #root :is(.report-bar, .se-bar-track, .report-time-bars span[data-empty="true"]) {
@@ -473,15 +475,35 @@
     caret-color: var(--app-ink) !important;
   }
   #root :is(input,textarea)::placeholder { color: var(--app-ink) !important; }
-  #root :is(button, button:hover, button:focus, button:active) {
+  #root :is(button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"], a.rw-primary) {
     background: var(--app-canvas) !important;
     border: 1px solid var(--app-border) !important;
+    color: var(--app-ink) !important;
   }
-  #root :is(button[class*="bg-red-600"],button.font-bold,button[class*="!bg-"],button.auth-primary,button.rw-primary,button[aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.selected,button.is-active) {
+  #root .pam-primary-nav .pam-primary-link {
+    background: var(--app-canvas) !important;
+    color: var(--app-ink) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+  #root .pam-primary-nav .pam-primary-link :is(span, svg) {
+    color: var(--app-ink) !important;
+    opacity: 1 !important;
+  }
+  #root .pam-primary-nav .pam-primary-link:hover {
+    box-shadow: 0 3px 8px rgb(24 24 27 / 18%) !important;
+  }
+  #root :is(button[class*="bg-red-600"],button.font-bold,button[class*="!bg-"],button.auth-primary,button.rw-primary,a.rw-primary,
+    button[aria-current="page"],button[aria-pressed="true"],button[aria-selected="true"],button.selected,button.is-active,
+    [role="button"].font-bold,[role="button"][aria-pressed="true"],input[type="submit"].font-bold) {
     border-color: var(--app-ink) !important;
     font-weight: 700 !important;
   }
-  #root :is(a[aria-current="page"], .connection-nav a[aria-current]) {
+  #root :where(.platform-nav-link, .connection-nav a, .rw-sidebar nav a, a[role="tab"]) {
+    background: var(--app-canvas) !important;
+    border: 1px solid var(--app-border) !important;
+  }
+  #root :is(a[aria-current="page"], a[role="tab"][aria-selected="true"], .connection-nav a[aria-current]) {
     background: var(--app-canvas) !important;
     border: 1px solid var(--app-ink) !important;
     font-weight: 700 !important;
@@ -490,7 +512,8 @@
   #root :is([class^="text-emerald-"], [class*=" text-emerald-"], [class^="text-emerald-"] *, [class*=" text-emerald-"] *) { color: var(--app-emerald) !important; }
   #root :is([class^="text-amber-"], [class*=" text-amber-"], [class^="text-amber-"] *, [class*=" text-amber-"] *) { color: var(--app-amber) !important; }
   #root :is([class^="text-cyan-"], [class*=" text-cyan-"], [class^="text-cyan-"] *, [class*=" text-cyan-"] *) { color: var(--app-cyan) !important; }
-  #root button:is(*, [class]), #root button :is(*, [class]) { color: var(--app-ink) !important; }
+  #root :is(button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"], a.rw-primary):is(*, [class]),
+  #root :is(button, [role="button"], a.rw-primary) :is(*, [class]) { color: var(--app-ink) !important; }
   #root svg text { fill: var(--app-ink) !important; }
   #root :is(button,a,input,select,textarea):focus-visible { outline:2px solid var(--app-ink) !important; outline-offset:3px !important; }
   * { scrollbar-color: var(--app-border) var(--app-canvas) !important; }

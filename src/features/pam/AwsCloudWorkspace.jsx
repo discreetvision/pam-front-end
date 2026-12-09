@@ -17,7 +17,7 @@ function downloadTemplate(profile) {
   const name = path.pop();
   const template = {
     AWSTemplateFormatVersion: '2010-09-09',
-    Description: 'KSPLPAM temporary AWS role. Review the trust and choose the IAM permissions before creating the stack.',
+    Description: 'Kubernesis PAM temporary AWS role. Review the trust and choose the IAM permissions before creating the stack.',
     Parameters: { ManagedPolicyArn: { Type: 'String', Description: 'ARN of the IAM managed policy this role will use' } },
     Resources: { PamAccessRole: { Type: 'AWS::IAM::Role', Properties: {
       RoleName: name, Path: '/' + (path.length ? path.join('/') + '/' : ''),
@@ -28,7 +28,7 @@ function downloadTemplate(profile) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'ksplpam-aws-role.json';
+  link.download = 'kubernesis-pam-aws-role.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -93,12 +93,11 @@
 .lead-workflow-switch button span { font-size: 11px; font-variant-numeric: tabular-nums; opacity: .85; }
 .lead-approval-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 0 14px 14px; }
 .lead-approval-toolbar .rw-search { flex: 1 1 160px; max-width: 260px; }
-.lead-approval-grid, .lead-group-grid {
+.lead-group-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
   gap: 12px;
 }
-.lead-approval-grid { padding: 0 14px 14px; }
 .lead-review-card {
   min-width: 0;
   display: flex;

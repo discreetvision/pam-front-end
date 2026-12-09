@@ -1,3 +1,4 @@
+import RequestLocation, { RequestLocationNotice } from '../workspace/RequestLocation';
 import { protocolLabel } from '../../utils/protocolLabels';
 import { formatSessionLocation } from "../workspace/browserLocation";
 import ApprovalDuration from '../pam/smart-groups/ApprovalDuration';
@@ -8,6 +9,7 @@ import SmartResourceActions from '../pam/smart-groups/SmartResourceActions';
 import { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Database, Download, FileClock, FolderLock, LayoutGrid, List, LockKeyhole, Monitor, Search, ShieldCheck, Terminal, X } from 'lucide-react';
 import { Panel, Stats, Empty, Table, Badge } from '../workspace/WorkspaceShell';
+import RecordingDownloadAction from '../workspace/RecordingDownloadAction';
 import { active, date, downloadReport } from '../workspace/workspaceApi';
 import { UserLink, LoadingCards } from './UserWorkspaceUi';
 import { connectionPath, userPaths } from './userRoutes.mjs';
@@ -107,14 +109,14 @@ export function UserRequests({ requests, route, filters, assetName, saving, load
     const request = requests.find(row => row.id === route.requestId);
     if (!request) return <Empty title="Request not found" description="It may be outside your recent request history." action={<UserLink to={userPaths['My Requests']}>Back to requests</UserLink>}/>;
     const rejected = ['rejected', 'cancelled'].includes(request.status);
-    return <div className="rw-stack"><div className="up-context-bar"><UserLink to={userPaths['My Requests']}><ChevronLeft size={13}/>All requests</UserLink><RequestStatus value={request.status} request={request}/></div><div className="up-detail-grid"><Panel title={assetName(request.assetId)} description={'Submitted ' + date(request.createdAt)}><dl className="up-detail-list"><div><dt>Request type</dt><dd>{request.smart?'Access approval':request.type}</dd></div><div><dt>Requested duration</dt><dd>{requestDuration(request)}</dd></div>{request.approvedMinutes != null && <div><dt>Approved duration</dt><dd>{request.approvedMinutes} minutes</dd></div>}{request.ticket && <div><dt>Ticket</dt><dd>{request.ticket}</dd></div>}<div><dt>Business reason</dt><dd className="up-prose">{request.reason}</dd></div>{request.reviewNote && <div><dt>Review note</dt><dd className="up-prose">{request.reviewNote}</dd></div>}</dl>{request.status === 'pending' && <div className="up-panel-actions"><button className="rw-action" disabled={saving} onClick={() => setCancelId(request.id)}>Cancel request</button>{cancelId === request.id && <div className="up-confirm" role="alert"><p>Cancel this access request?</p><button className="rw-action" disabled={saving} onClick={async () => { if (await onCancel(request.id)) setCancelId(null); }}>Confirm cancellation</button><button className="rw-action" onClick={() => setCancelId(null)}>Keep request</button></div>}</div>}</Panel><Panel title="Review progress"><ol className="up-timeline">{(request.smart?[{title:"Request submitted",detail:shortDate(request.createdAt),done:true},...(request.approvalMode==='both'?['lead','admin']:[request.approvalMode]).map(slot=>{const decision=request.approvalTrail?.find(d=>d.slot===slot);return {title:slot==='lead'?'Team Lead review':'Administrator review',detail:decision?decision.decision+' / '+date(decision.createdAt)+(decision.note?' / '+decision.note:''):rejected?'Review closed':'Awaiting review',done:!!decision||rejected};}),{title:request.status==='fulfilled'?'Access approved':'Access result',detail:request.status==='fulfilled'?'Valid until '+date(request.expiresAt):request.status,done:request.status!=='pending'}]:[{ title: 'Request submitted', detail: shortDate(request.createdAt), done: true }, { title: 'Team review', detail: request.status === 'pending' ? 'Awaiting your team lead' : rejected ? 'Review closed' : 'First-level review recorded', done: request.status !== 'pending' }, { title: rejected ? requestLabels[request.status] : 'Administrator grant', detail: request.status === 'fulfilled' ? 'Access follows your assigned policy' : rejected ? 'No access granted by this request' : 'Access is granted by your administrator', done: request.status === 'fulfilled' || rejected }]).map((step, index) => <li key={step.title} className={step.done ? 'up-step-done' : ''}><span>{step.done ? <Check size={13}/> : index + 1}</span><div><strong>{step.title}</strong><small>{step.detail}</small></div></li>)}</ol></Panel></div></div>;
+    return <div className="rw-stack"><div className="up-context-bar"><UserLink to={userPaths['My Requests']}><ChevronLeft size={13}/>All requests</UserLink><RequestStatus value={request.status} request={request}/></div><div className="up-detail-grid"><Panel title={assetName(request.assetId)} description={'Submitted ' + date(request.createdAt)}><dl className="up-detail-list"><div><dt>Request type</dt><dd>{request.smart?'Access approval':request.type}</dd></div><div><dt>Requested duration</dt><dd>{requestDuration(request)}</dd></div>{request.approvedMinutes != null && <div><dt>Approved duration</dt><dd>{request.approvedMinutes} minutes</dd></div>}{request.ticket && <div><dt>Ticket</dt><dd>{request.ticket}</dd></div>}<div><dt>Business reason</dt><dd className="up-prose">{request.reason}</dd></div>{request.reviewNote && <div><dt>Review note</dt><dd className="up-prose">{request.reviewNote}</dd></div>}</dl><RequestLocation location={request.browserLocation}/>{request.status === 'pending' && <div className="up-panel-actions"><button className="rw-action" disabled={saving} onClick={() => setCancelId(request.id)}>Cancel request</button>{cancelId === request.id && <div className="up-confirm" role="alert"><p>Cancel this access request?</p><button className="rw-action" disabled={saving} onClick={async () => { if (await onCancel(request.id)) setCancelId(null); }}>Confirm cancellation</button><button className="rw-action" onClick={() => setCancelId(null)}>Keep request</button></div>}</div>}</Panel><Panel title="Review progress"><ol className="up-timeline">{(request.smart?[{title:"Request submitted",detail:shortDate(request.createdAt),done:true},...(request.approvalMode==='both'?['lead','admin']:[request.approvalMode]).map(slot=>{const decision=request.approvalTrail?.find(d=>d.slot===slot);return {title:slot==='lead'?'Team Lead review':'Administrator review',detail:decision?decision.decision+' / '+date(decision.createdAt)+(decision.note?' / '+decision.note:''):rejected?'Review closed':'Awaiting review',done:!!decision||rejected};}),{title:request.status==='fulfilled'?'Access approved':'Access result',detail:request.status==='fulfilled'?'Valid until '+date(request.expiresAt):request.status,done:request.status!=='pending'}]:[{ title: 'Request submitted', detail: shortDate(request.createdAt), done: true }, { title: 'Team review', detail: request.status === 'pending' ? 'Awaiting your team lead' : rejected ? 'Review closed' : 'First-level review recorded', done: request.status !== 'pending' }, { title: rejected ? requestLabels[request.status] : 'Administrator grant', detail: request.status === 'fulfilled' ? 'Access follows your assigned policy' : rejected ? 'No access granted by this request' : 'Access is granted by your administrator', done: request.status === 'fulfilled' || rejected }]).map((step, index) => <li key={step.title} className={step.done ? 'up-step-done' : ''}><span>{step.done ? <Check size={13}/> : index + 1}</span><div><strong>{step.title}</strong><small>{step.detail}</small></div></li>)}</ol></Panel></div></div>;
   }
   const filtered = requests.filter(request => (assetName(request.assetId) + ' ' + request.reason).toLowerCase().includes(route.search.toLowerCase()) && (route.status === 'all' || request.status === route.status));
   const paged = slicePage(filtered, route);
   return <div className="rw-stack"><div className="up-filter-bar"><SearchField value={route.search} onChange={q => filters({ q, page: 1 })} label="Search requests" placeholder="Search resource or reason..."/><select aria-label="Filter request status" value={route.status} onChange={event => filters({ status: event.target.value, page: 1 })}><option value="all">All statuses</option>{Object.entries(requestLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select><span className="up-result-count">{filtered.length} requests</span></div><Panel title="Your access requests" description="Each request stays within your own access history."><Table columns={['Resource', 'Request', 'Duration', 'Submitted', 'Status', 'Details']} rows={paged.rows.map(request => [<strong>{assetName(request.assetId)}</strong>, request.type, requestDuration(request), shortDate(request.createdAt), <RequestStatus value={request.status} request={request}/>, <UserLink to={'/user/requests/' + request.id} className="up-text-link">View request<ArrowUpRight size={12}/></UserLink>])} empty={route.search || route.status !== 'all' ? 'No matching requests' : 'No requests yet'}/><Pager count={filtered.length} page={paged.page} onChange={page => filters({ page })}/></Panel></div>;
 }
 
-export function UserRequestForm({ workspace, resources, saving, onSubmit }) {
+export function UserRequestForm({ workspace, resources, saving, onSubmit, onCancel }) {
   const [target, setTarget] = useState('');
   const [type, setType] = useState('access');
   const [hours, setHours] = useState(8);
@@ -128,8 +130,8 @@ export function UserRequestForm({ workspace, resources, saving, onSubmit }) {
   if (!workspace && !resources) return <LoadingCards/>;
   if (!teamAssets.length && !grants.length) {
     return <Panel title="Available resources"><Empty icon={FolderLock} title="No resources available to request"
-      description="New request options appear when an administrator adds a team resource or an assignment requiring approval."
-      action={<UserLink to={userPaths['My Requests']}>Back to My Requests</UserLink>}/></Panel>;
+      description={onCancel ? 'Assets assigned to you that require approval appear here.' : 'New request options appear when an administrator adds a team resource or an assignment requiring approval.'}
+      action={onCancel ? <button type="button" className="rw-action" onClick={onCancel}>Back to requests</button> : <UserLink to={userPaths['My Requests']}>Back to My Requests</UserLink>}/></Panel>;
   }
   function submit(event) {
     event.preventDefault();
@@ -141,11 +143,11 @@ export function UserRequestForm({ workspace, resources, saving, onSubmit }) {
     }
   }
   const review = grant?.smart.approval === 'both' ? 'Team Lead and Admin review' : grant?.smart.approval === 'lead' ? 'Team Lead review' : 'Admin review';
-  return <section className="up-request-panel" aria-labelledby="up-request-details">
-    <header className="up-request-panel-header">
+  return <section className={onCancel ? undefined : 'up-request-panel'} aria-labelledby={onCancel ? undefined : 'up-request-details'}>
+    {!onCancel && <header className="up-request-panel-header">
       <span className="up-request-panel-icon"><FolderLock size={21} aria-hidden="true"/></span>
       <h2 id="up-request-details">Access details</h2>
-    </header>
+    </header>}
     <form className="rw-form up-request-form" onSubmit={submit} aria-busy={saving}>
       <div className="up-request-fields">
         <label>Resource<select autoFocus required disabled={saving} value={target} onChange={event=>{setTarget(event.target.value);setMinutes('');}}>
@@ -175,22 +177,26 @@ export function UserRequestForm({ workspace, resources, saving, onSubmit }) {
           placeholder="What do you need access for?" value={reason} onChange={event=>setReason(event.target.value)}/>
           <small className="up-request-count">{reason.length} / 1000 characters</small>
         </label>
+        <RequestLocationNotice/>
         {saving&&<OperationProgress label="Submitting request"/>}
       </div>
       <div className="up-form-actions">
-        <UserLink to={userPaths['My Requests']} className="rw-action">Cancel</UserLink>
+        {onCancel ? <button type="button" className="rw-action" disabled={saving} onClick={onCancel}>Cancel</button> : <UserLink to={userPaths['My Requests']} className="rw-action">Cancel</UserLink>}
         <button className="rw-action rw-primary" disabled={saving||(!grant&&!teamAsset)}>Submit request<ArrowRight size={14}/></button>
       </div>
     </form>
   </section>;
 }
 
-export function UserSessions({ sessions, route, filters, assetName, loading }) {
+export function UserSessions({ token, sessions, route, filters, assetName, loading }) {
   if (loading) return <LoadingCards/>;
   if (route.sessionId) {
     const session = sessions.find(row => row.id === route.sessionId);
     if (!session) return <Empty title="Session not found" description="This session may be outside your 50 most recent sessions." action={<UserLink to={userPaths['My Sessions']}>Back to sessions</UserLink>}/>;
-    return <div className="rw-stack"><div className="up-context-bar"><UserLink to={userPaths['My Sessions']}><ChevronLeft size={13}/>All sessions</UserLink><Badge value={sessionStatus(session)}/></div><Panel title={assetName(session.assetId)} description={session.provider + ' connection'} action={session.resumable && active(session) ? <UserLink to={connectionPath(session.assignmentId, session.id)} className="rw-action rw-primary">Open console<ArrowUpRight size={13}/></UserLink> : null}><dl className="up-detail-list"><div><dt>Database</dt><dd>{session.databaseName || 'No database selected'}</dd></div><div><dt>Started</dt><dd>{date(session.createdAt)}</dd></div><div><dt>Ended</dt><dd>{date(session.endedAt)}</dd></div><div><dt>Session deadline</dt><dd>{date(session.deadline)}</dd></div><div><dt>Commands issued</dt><dd>{session.commandCount}</dd></div><div><dt>Session location</dt><dd>{formatSessionLocation(session.browserLocation)}</dd></div><div><dt>Session ID</dt><dd className="up-mono">{session.id}</dd></div>{session.endReason && <div><dt>End reason</dt><dd>{session.endReason.replaceAll('_', ' ')}</dd></div>}</dl></Panel></div>;
+    return <div className="rw-stack"><div className="up-context-bar"><UserLink to={userPaths['My Sessions']}><ChevronLeft size={13}/>All sessions</UserLink><Badge value={sessionStatus(session)}/></div><Panel title={assetName(session.assetId)} description={session.provider + ' connection'} action={<div className="rw-inline">
+      {session.resumable && active(session) && <UserLink to={connectionPath(session.assignmentId, session.id)} className="rw-action rw-primary">Open console<ArrowUpRight size={13}/></UserLink>}
+      <RecordingDownloadAction session={session} role="user" token={token} asset={assetName(session.assetId)} />
+    </div>}><dl className="up-detail-list"><div><dt>Database</dt><dd>{session.databaseName || 'No database selected'}</dd></div><div><dt>Started</dt><dd>{date(session.createdAt)}</dd></div><div><dt>Ended</dt><dd>{date(session.endedAt)}</dd></div><div><dt>Session deadline</dt><dd>{date(session.deadline)}</dd></div><div><dt>Commands issued</dt><dd>{session.commandCount}</dd></div><div><dt>Session location</dt><dd>{formatSessionLocation(session.browserLocation)}</dd></div><div><dt>Session ID</dt><dd className="up-mono">{session.id}</dd></div>{session.endReason && <div><dt>End reason</dt><dd>{session.endReason.replaceAll('_', ' ')}</dd></div>}</dl></Panel></div>;
   }
   const filtered = sessions.filter(session => (assetName(session.assetId) + ' ' + session.databaseName).toLowerCase().includes(route.search.toLowerCase()) && (route.status === 'all' || (route.status === 'active' ? active(session) : !active(session))));
   const paged = slicePage(filtered, route);
