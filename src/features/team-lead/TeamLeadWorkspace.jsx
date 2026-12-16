@@ -1,3 +1,4 @@
+import Agents from '../agents/Agents';
 import RequestLocation from '../session-access/RequestLocation';
 import TeamLeadDashboard from './TeamLeadDashboard';
 import LeadAssets from './assets/LeadAssets';
@@ -9,7 +10,7 @@ import {useEffect,useState} from 'react';
 import {LayoutDashboard,Database,FolderLock,ClipboardCheck,Monitor,BarChart3,ScrollText} from 'lucide-react';
 import WorkspaceShell,{Panel,Badge,Empty} from '../../shared/ui/workspace/WorkspaceShell';
 import {workspaceApi,date} from '../../shared/api/workspaceApi';
-const tabs=[{label:'Dashboard',icon:LayoutDashboard},{label:'My Assets',icon:FolderLock},{label:'Smart Groups',icon:Database},{label:'Requests & Approvals',icon:ClipboardCheck},{label:'Sessions',icon:Monitor},{label:'Reports',icon:BarChart3},{label:'Audit Logs',icon:ScrollText}];
+const tabs=[{label:'Dashboard',icon:LayoutDashboard},{label:'My Assets',icon:FolderLock},{label:'Smart Groups',icon:Database},{label:'Requests & Approvals',icon:ClipboardCheck},{label:'Agents',icon:Database},{label:'Sessions',icon:Monitor},{label:'Reports',icon:BarChart3},{label:'Audit Logs',icon:ScrollText}];
 const descriptions={'My Assets':'Find assigned assets, access rules, and connection history.','Smart Groups':'Browse asset groups, user groups, and assignments.','Requests & Approvals':'Review access requests and track your submissions.',Sessions:'Monitor connections and sign-ins.'};
 export default function TeamLeadWorkspace({token,profile,onLogout}){
  const [assetView,setAssetView]=useState('assets');
@@ -43,6 +44,7 @@ export default function TeamLeadWorkspace({token,profile,onLogout}){
  {['Sessions','Reports','Audit Logs'].includes(tab)&&<SessionEvidence key={tab} token={token} role="team-lead" mode={{Sessions:'sessions',Reports:'report','Audit Logs':'audit'}[tab]} revision={revision}/>}
  {usesTeamData&&teams===null&&!error&&<p role="status" className="rw-loading">Loading activity...</p>}
  {tab==='My Assets'&&<LeadAssets token={token} revision={revision} onOpenRequests={openAssetRequests}/>}
+ {tab==='Agents'&&<Agents token={token}/>}
  {tab==='Smart Groups'&&<SmartGroupsWorkspace key={assetView} token={token} profile={profile} embedded initialView={assetView} workspaceRevision={revision} onMyAssets={()=>navigateTab('My Assets')}/>}
  {tab==='Requests & Approvals'&&<>
    {!!teams?.length&&<div className="lead-workflow-switch" role="group" aria-label="Request workflows">

@@ -19,7 +19,13 @@ const assignmentRecipientLabels={user:'User',user_group:'User group',team:'Team'
 const assignmentAccessLabels={view:'View only',connect:'Connect',manage:'Manage metadata'};
 const assignmentApprovalLabels={none:'No approval',admin:'Admin approval',lead:'Team Lead approval',both:'Admin and Team Lead approval'};
 function rulesSummary(a){const r=a.rules;return [a.deny?'Explicit Deny':r.approval==='none'?'No approval':readable(r.approval)+' approval',r.startHourUtc+'-'+r.endHourUtc+' UTC',r.officeOnly?'Office network':'Any network',r.geolocation?'Location within '+r.geolocation.radiusKm+' km':'',r.requireRecording?'Screen recording required':'Command audit',r.reasonRequired?'Reason required':''].filter(Boolean).join(' / ');}
-export default function SmartGroupsWorkspace({token,profile,route,embedded=false,approvalsOnly=false,initialView='assets',initialQuery='',workspaceRevision,onMyAssets}){
+import AgentAssignments,{AssignmentTabs} from '../agents/AgentAssignments'
+export default function SmartGroupsWorkspace(props){
+ const path=useSyncExternalStore(subscribe,()=>window.location.pathname+window.location.search)
+ if(!props.embedded&&props.route?.smartView==='assignments'&&props.profile?.role==='admin'&&new URLSearchParams(window.location.search).get('recipient')==='agent')return <AgentAssignments key={path} token={props.token}/>
+ return <PeopleAndGroups {...props}/>
+}
+function PeopleAndGroups({token,profile,route,embedded=false,approvalsOnly=false,initialView='assets',initialQuery='',workspaceRevision,onMyAssets}){
  const location=useSyncExternalStore(subscribe,()=>window.location.pathname+window.location.search);
  const [local,setLocal]=useState({smartView:initialView,smartId:null,smartAction:null});
  const current=embedded?local:route||{smartView:'assets'};
@@ -183,7 +189,7 @@ export default function SmartGroupsWorkspace({token,profile,route,embedded=false
   </Panel></div>;
 
  const embeddedViews=lead?[...smartViews,['mine','Task Groups',FolderKanban]]:smartViews;
- return <div className="smart-groups rw-stack">{embedded&&!approvalsOnly&&<nav className="sg-embedded-nav" aria-label="Smart Groups">{embeddedViews.map(([key,label,Icon])=><button key={key} className="rw-action" aria-pressed={view===key} onClick={()=>go(key)}><Icon size={15}/>{label}</button>)}</nav>}
+ return <div className="smart-groups rw-stack">{!embedded&&!lead&&view==='assignments'&&!action&&<AssignmentTabs/>}{embedded&&!approvalsOnly&&<nav className="sg-embedded-nav" aria-label="Smart Groups">{embeddedViews.map(([key,label,Icon])=><button key={key} className="rw-action" aria-pressed={view===key} onClick={()=>go(key)}><Icon size={15}/>{label}</button>)}</nav>}
  {lead&&view==='mine'?<><LeadTaskGroups token={token} revision={revision} onOpenSource={sourceId=>go('assets',sourceId)}/>
    {onMyAssets&&<Panel title="Assigned access" action={<button className="rw-action" onClick={onMyAssets}>Open My Assets<ArrowUpRight size={14}/></button>}/>}
  </>:<>

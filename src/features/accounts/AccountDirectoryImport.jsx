@@ -8,14 +8,17 @@ import { userApi } from '../user-management/userApi';
 import { navigateBrowser } from '../../app/routing/useBrowserRoute';
 import '../user-management/users.css';
 
+import EntraAssets from './EntraAssets';
+
 const providers = [
   { id: 'ad', name: 'Local Active Directory', detail: 'On-premises AD over LDAPS or STARTTLS', icon: Building2 },
-  { id: 'entra', name: 'Microsoft Entra ID', detail: 'Cloud directory through Microsoft Graph', icon: Cloud },
+  { id: 'entra', name: 'Microsoft Entra ID', detail: 'Devices, applications and users', icon: Cloud },
   { id: 'google_workspace', name: 'Google Workspace', detail: 'Organization users through the Admin SDK', icon: Users },
 ];
 
 export default function AccountDirectoryImport({ accessToken, adminProfile }) {
   const [provider, setProvider] = useState('ad');
+  const [assets, setAssets] = useState(true);
   const [preview, setPreview] = useState(null);
   const [selection, setSelection] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -44,15 +47,15 @@ export default function AccountDirectoryImport({ accessToken, adminProfile }) {
   return <section className="mt-5 space-y-4">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900">Import directory accounts</h2>
-        <p className="mt-1 text-sm text-slate-600">Import user profiles into Users &amp; groups. Directory sign-in is unavailable through this flow.</p>
+        <h2 className="text-lg font-semibold text-slate-900">Directory import</h2>
+        <p className="mt-1 text-sm text-slate-600">{provider === 'entra' && assets ? 'Save asset details for review. Importing does not grant access or create a remote session.' : 'Import profiles into Users & groups without enabling directory sign-in.'}</p>
       </div>
       <a href="/identity-providers" onClick={event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigateBrowser('/identity-providers'); } }} className={secondary}>Manage identity providers <ArrowUpRight size={14}/></a>
     </header>
     <div className="grid gap-3 md:grid-cols-3" role="group" aria-label="Directory provider">
       {providers.map(({ id, name, detail, icon: Icon }) => <button
         key={id} type="button" aria-pressed={provider === id} disabled={busy}
-        onClick={() => { setProvider(id); setResult(null); }}
+        onClick={() => { if (provider !== id) { setProvider(id); setResult(null); setPreview(null); setAssets(true); } }}
         className={`flex items-start gap-3 rounded-xl border p-4 text-left transition disabled:opacity-60 ${provider === id ? 'border-[#155968] bg-teal-50 ring-1 ring-[#155968]' : 'border-slate-200 bg-white hover:border-teal-400'}`}
       >
         <span className="rounded-lg bg-white p-2 text-[#155968]"><Icon size={19}/></span>
@@ -60,7 +63,10 @@ export default function AccountDirectoryImport({ accessToken, adminProfile }) {
         {provider === id && <Check size={16} className="shrink-0 text-[#155968]"/>}
       </button>)}
     </div>
-    <DirectoryUserOnboarding key={provider} accessToken={accessToken} provider={provider} busy={busy} onPreview={next => { setPreview(next); if (next) setResult(null); }}/>
+    {provider === 'entra' && <div className="flex gap-2" role="group" aria-label="Import type">
+      {['Assets', 'Users'].map((label, i) => <button key={label} disabled={busy} aria-pressed={assets === !i} className={assets === !i ? primary : secondary} onClick={() => { setAssets(!i); setPreview(null); setResult(null); }}>{label}</button>)}
+    </div>}
+    {provider === 'entra' && assets ? <EntraAssets token={accessToken}/> : <DirectoryUserOnboarding key={provider} accessToken={accessToken} provider={provider} busy={busy} onPreview={next => { setPreview(next); if (next) setResult(null); }}/> }
     {preview && <UserImportPreview key={preview.id} preview={preview} busy={busy}
       onDismiss={() => setPreview(null)} onImport={(batchId, rowIds) => { setError(''); setSelection({ batchId, rowIds }); }}/>}
     {result && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-[#155968]" role="status">

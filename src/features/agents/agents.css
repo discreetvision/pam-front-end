@@ -1,0 +1,167 @@
+.agent-enroll {
+  display: grid;
+  gap: 16px;
+}
+.agent-panel .agent-card h2,
+.agent-switch,
+.agent-switch button,
+.agent-counts button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.agent-panel .agent-card h2 svg {
+  color: #187380;
+}
+.agent-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 10px;
+}
+.agent-counts button,
+.agent-switch button {
+  padding: 9px 14px;
+  border-radius: 9px;
+  background: #fffef6;
+  border: 1px solid #cbdedc;
+  color: #155968;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.agent-counts button {
+  justify-content: space-between;
+}
+.agent-counts strong {
+  font-size: 20px;
+}
+.agent-counts button[aria-pressed="true"],
+.agent-switch button[aria-pressed="true"] {
+  background: #155968;
+  color: ivory;
+  box-shadow: 0 3px 8px #15435021;
+}
+.agent-switch {
+  flex-wrap: wrap;
+}
+.agent-panel .agent-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+.agent-picker .agent-check {
+  background: #f1f7f4;
+  padding: 10px;
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+.agent-picker small,
+.agent-panel small {
+  color: #4e686a;
+}
+.agent-note {
+  background: #e9f4f1;
+  border-left: 3px solid #187380;
+  padding: 12px;
+  border-radius: 6px;
+}
+.agent-panel .agent-enroll .agent-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.agent-panel .agent-card > h2:not(:first-child) {
+  margin-top: 22px;
+  border-top: 1px solid #d9e6e4;
+  padding-top: 16px;
+}
+.agent-panel .agent-mobile {
+  display: none;
+}
+.agent-panel input[type="checkbox"] {
+  accent-color: #155968;
+  width: 16px;
+  height: 16px;
+}
+.agent-panel :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid #177786;
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .agent-panel .agent-mobile {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .agent-panel .agent-enroll .agent-fields {
+    grid-template-columns: 1fr;
+  }
+}
+.agent-panel {
+  display: grid;
+  gap: 14px;
+  color: #163f49;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.agent-panel header,
+.agent-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.agent-panel h1 {
+  font-size: 22px;
+  font-weight: 700;
+}
+.agent-panel h2,
+.agent-panel h3 {
+  font-weight: 650;
+  font-size: 16px;
+}
+.agent-card {
+  padding: 18px;
+  background: #fffef6;
+  border: 1px solid #cbdedc;
+  border-radius: 14px;
+  box-shadow: 0 3px 9px #1543500a;
+}
+.agent-card > * + *,
+.agent-card p {
+  margin-top: 10px;
+}
+.agent-card summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.agent-buttons {
+  justify-content: flex-start;
+}
+.agent-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 14px;
+}
+.agent-panel label {
+  display: grid;
+  gap: 5px;
+  font-weight: 550;
+}
+.agent-panel :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  border: 1px solid #b6cecc;
+  border-radius: 7px;
+  background: white;
+  padding: 8px;
+  color: #163f49;
+}
+.agent-panel .agent-check {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 12px;
+}
+.agent-panel [role="alert"] {
+  color: #a42626;
+}
