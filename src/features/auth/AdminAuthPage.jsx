@@ -138,7 +138,7 @@ export function AdminAuthPage({ onAuthenticated, onUserVerification, initialErro
         <section className="hidden flex-col justify-center gap-8 px-12 py-12 lg:flex xl:px-20">
           <div className="max-w-xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--app-border)] bg-[var(--app-canvas)] px-3 py-2 text-xs font-bold tracking-widest text-[var(--app-ink)]"><ShieldCheck size={15}/> PRIVILEGED ACCESS MANAGEMENT</div>
-            <h1 className="text-5xl font-semibold leading-tight tracking-tight text-[var(--app-ink)] xl:text-6xl">Every privileged have action, protected.</h1>
+            <h1 className="text-5xl font-semibold leading-tight tracking-tight text-[var(--app-ink)] xl:text-6xl">Every privileged action, protected.</h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-slate-400">Secure access with multi-factor authentication at sign-in.</p>
             <div className="mt-9 grid grid-cols-3 gap-3">{[["MFA", "Authenticator access"], ["RBAC", "Role-based views"], ["Audit", "Sign-in tracking"]].map(([a, b]) => <div key={a} className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-canvas)] p-4"><p className="font-semibold text-[var(--app-ink)]">{a}</p><p className="mt-1 text-xs text-slate-500">{b}</p></div>)}</div>
           </div>
