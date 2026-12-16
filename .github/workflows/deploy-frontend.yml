@@ -1,0 +1,27 @@
+name: Deploy PAM frontend
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  request-pam-deployment:
+    if: ${{ github.ref == 'refs/heads/lokesh_dev' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request deployment of this frontend commit
+        env:
+          GH_TOKEN: ${{ secrets.PAM_BACKEND_DISPATCH_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo 'Set PAM_BACKEND_DISPATCH_TOKEN in the frontend repository.' >&2
+            exit 1
+          fi
+          gh workflow run pam-publish.yml \
+            --repo discreetvision/pim-pam-backend --ref lokesh_dev \
+            --field "frontend_sha=$GITHUB_SHA"
+          printf 'PAM deployment requested for frontend `%s`. [Follow the deployment](https://github.com/discreetvision/pim-pam-backend/actions/workflows/pam-publish.yml).\n' \
+            "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
