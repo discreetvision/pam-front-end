@@ -1,0 +1,52 @@
+﻿@layer ivoryOverrides {
+  #root .directory-import {
+    --directory-pine: #155968;
+    container-type: inline-size;
+  }
+  #root .directory-import :is(.directory-connect,.directory-preview,.directory-provider) {
+    border: 1px solid #c8d6d1 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 2px 5px #153d430a !important;
+  }
+  #root .directory-import button.directory-provider[aria-pressed=true] {
+    border-color: var(--directory-pine) !important;
+    box-shadow: inset 4px 0 var(--directory-pine), 0 2px 6px #15596818 !important;
+    background: #e9f4ef !important;
+  }
+  #root .directory-import .directory-provider > span:first-child {
+    background: #e1eeea !important;
+    border-radius: 10px !important;
+  }
+  #root .directory-import .directory-provider svg { color: var(--directory-pine) !important; }
+  #root .directory-import .directory-modes {
+    padding: 3px;
+    border: 1px solid #bccfcb !important;
+    border-radius: 11px;
+  }
+  #root .directory-import .users-button {
+    min-height: 36px;
+    padding: 8px 13px !important;
+    font-size: 13px !important;
+    border-radius: 8px !important;
+  }
+  #root .directory-import .directory-modes button { min-width: 96px; border: 0 !important; }
+  #root .directory-import button.users-button:is([aria-pressed=true],[class*="!bg-"]):not(:disabled) {
+    background: var(--directory-pine) !important;
+    color: white !important;
+    border-color: var(--directory-pine) !important;
+  }
+  #root .directory-import button.users-button[class*="!bg-"]:not(:disabled) svg { color: white !important; }
+  #root .directory-import :is(.directory-connect,.directory-preview) > div.p-5 { padding: 14px 16px; }
+  #root .directory-import .directory-connect .auth-input { min-height: 38px; max-width: 100%; }
+  #root .directory-import .directory-preview input[type=checkbox] { accent-color: var(--directory-pine); width: 16px; height: 16px; }
+  #root .directory-import .directory-preview table :is(th,td) { white-space: nowrap; padding: 11px 14px; }
+  #root .directory-import .directory-preview table th { background: #edf2eb !important; }
+  #root .directory-import .directory-preview tr[data-picked=true] td { background: #e7f4ee !important; }
+  #root .directory-import .directory-preview tr[data-picked=true] td:first-child { box-shadow: inset 3px 0 var(--directory-pine) !important; }
+  @container (max-width: 670px) {
+    #root .directory-import [aria-label="Directory provider"] { grid-template-columns: 1fr; gap: 6px; }
+    #root .directory-import .directory-provider { padding: 7px 12px !important; }
+    #root .directory-import .directory-provider strong + span { display: none; }
+    #root .directory-import .directory-connect :is(label,form > button) { flex-basis: 100%; }
+  }
+}
